@@ -54,6 +54,8 @@ public class TimeStopConfig {
         public final ConfigValue<Boolean> enableTimerHud = new ConfigValue<>(true);
         /** Casual mode: harmful effects keep normal speed while your personal clock is accelerated. */
         public final ConfigValue<Boolean> casualAcceleration = new ConfigValue<>(false);
+        /** Disables catching projectiles: right-click snatching, the Rune of Snatching and the Orbital rune's auto-catch. */
+        public final ConfigValue<Boolean> disableProjectileCatching = new ConfigValue<>(false);
         public final ConfigValue<String> superhotMobTarget = new ConfigValue<>("HOSTILE");
     }
 
@@ -178,6 +180,7 @@ public class TimeStopConfig {
                     if (v.has("enableShaders")) CLIENT.enableShaders.set(v.get("enableShaders").getAsBoolean());
                     if (v.has("enableTimerHud")) CLIENT.enableTimerHud.set(v.get("enableTimerHud").getAsBoolean());
                     if (v.has("casualAcceleration")) CLIENT.casualAcceleration.set(v.get("casualAcceleration").getAsBoolean());
+                    if (v.has("disableProjectileCatching")) CLIENT.disableProjectileCatching.set(v.get("disableProjectileCatching").getAsBoolean());
                     if (v.has("superhotMobTarget")) CLIENT.superhotMobTarget.set(v.get("superhotMobTarget").getAsString());
                 }
                 if (json.has("audio")) {
@@ -259,6 +262,7 @@ public class TimeStopConfig {
             visuals.addProperty("enableShaders", CLIENT.enableShaders.get());
             visuals.addProperty("enableTimerHud", CLIENT.enableTimerHud.get());
             visuals.addProperty("casualAcceleration", CLIENT.casualAcceleration.get());
+            visuals.addProperty("disableProjectileCatching", CLIENT.disableProjectileCatching.get());
             visuals.addProperty("superhotMobTarget", CLIENT.superhotMobTarget.get());
             root.add("visuals", visuals);
 

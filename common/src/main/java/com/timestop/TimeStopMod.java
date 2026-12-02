@@ -60,6 +60,7 @@ public class TimeStopMod {
         TimeStopManager.removeMatrixAttributes(serverPlayer);
         RuneManager.clearPlayerCooldowns(serverPlayer.getUUID());
         TranspositionManager.clearPlayerCooldown(serverPlayer.getUUID());
+        com.timestop.core.CatchingPreference.forget(serverPlayer.getUUID());
     }
 
     public static void onLivingDeath(ServerPlayer serverPlayer) {

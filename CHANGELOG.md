@@ -1,3 +1,10 @@
+# 1.8.5 — Turn projectile catching off
+
+- New **Catch projectiles** setting (H → Visuals & FX, also reachable from the watch's settings screen): turn it OFF and you never catch projectiles. It switches off right-click snatching, the Rune of Snatching's auto-collect and the Orbital rune's auto-catch. Other runes (Deflection, Phasing, Kinetic Barrier, ...) are unaffected. Per-player, saved in your client config; default ON, so nothing changes unless you turn it off.
+- New command **`/timestop catching [on|off]`**: any player (no operator needed) can switch their own catching on or off, or check its state. The settings screen and the command stay in sync.
+- The settings screen is one row taller.
+- Network protocol changed (Forge 20): two new packets; use 1.8.5 on both client and server.
+
 # 1.8.4 — Sodium crash, Tachyon mining and config fixes
 
 - Fixed a startup crash with Sodium 0.5.x on Fabric 1.20.1 ("Mixin transformation of LevelRenderer failed"): the cloud freeze now lives in its own optional mixin, so a renderer that replaces cloud rendering can no longer stop the game from starting.

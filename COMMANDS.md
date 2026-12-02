@@ -307,6 +307,24 @@ Outputs real-time diagnostics regarding the temporal engine state to chat.
 
 ---
 
+### `catching` (any player, no operator needed)
+Turns your own projectile catching on or off. With catching **off** you never catch projectiles: right-click snatching, the Rune of Snatching's auto-collect and the Orbital rune's auto-catch are all disabled for you. Other runes keep working.
+
+```
+/timestop catching [on|off]
+```
+
+- Without an argument it shows your current setting.
+- The same switch is the **Catch projectiles** row in the watch settings screen (H → Visuals & FX); the command and the screen stay in sync, and the choice is saved in your client config.
+- It only affects you, never other players, and defaults to ON.
+- **Example**:
+  ```mcfunction
+  /timestop catching off
+  /timestop catching on
+  ```
+
+---
+
 ## 2. Time Sync Commands (`/sync`, `/timesync`)
 
 These commands allow players in multiplayer survival to establish temporal resonance with each other. Active Resonators (and vanilla scoreboard teammates) can freely move, attack, and shoot within each other's localized time spheres without freezing.

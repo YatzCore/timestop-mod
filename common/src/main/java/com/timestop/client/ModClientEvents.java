@@ -83,6 +83,7 @@ public class ModClientEvents {
         if (casualSyncedFor == mc.player) return;
         casualSyncedFor = mc.player;
         ModMessages.sendToServer(new com.timestop.network.SetCasualAccelerationPacket(com.timestop.config.TimeStopConfig.CLIENT.casualAcceleration.get()));
+        ModMessages.sendToServer(new com.timestop.network.SetCatchingDisabledPacket(com.timestop.config.TimeStopConfig.CLIENT.disableProjectileCatching.get()));
     }
 
     /** Switches the equipped watch between World and Combat (Slow Motion) or World and Self (Fast Forward). */

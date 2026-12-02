@@ -266,4 +266,34 @@ public class EdgeCaseTests implements FabricGameTest {
         } catch(java.io.IOException e) {throw new RuntimeException(e);
         } finally {TimeStopConfig.endRemoteSync();TimeStopConfig.COMMON.fastForwardRate.set(old);TimeStopConfig.COMMON.enableWaterWalkingInStasis.set(water);TimeStopConfig.save();}h.succeed();
     }
+
+    /** Any player can turn their own projectile catching off (command at permission 0): no snatching, no catching runes. */
+    @GameTest(template=EMPTY_STRUCTURE,batch="edge_cases")
+    public void playerCanDisableProjectileCatching(GameTestHelper h) {
+        var p=center(h);var player=player(h,p);var commands=h.getLevel().getServer().getCommands();
+        var arrow=new net.minecraft.world.entity.projectile.Arrow(h.getLevel(),p.x,p.y+1.2,p.z+2);
+        arrow.setDeltaMovement(0,0,-.2);h.getLevel().addFreshEntity(arrow);
+        try {
+            TemporalBubbleManager.putStationaryBubble(h.getLevel(),new TemporalBubble(UUID.randomUUID(),player.getUUID(),h.getLevel().dimension(),p,16,TimeMode.TIME_PREDICTION,10000,WatchTier.NETHERITE,null,0,Set.of()).stationary(true),null);
+            player.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(ModItems.RUNE_SNATCHING.get()));
+            h.assertTrue(com.timestop.combat.RuneManager.hasRune(player,com.timestop.item.rune.RuneType.SNATCHING),"Snatching rune works by default");
+            commands.performPrefixedCommand(player.createCommandSourceStack().withPermission(0),"timestop catching off");
+            h.assertTrue(CatchingPreference.isDisabled(player),"A non-operator can turn catching off");
+            h.assertFalse(com.timestop.combat.RuneManager.hasRune(player,com.timestop.item.rune.RuneType.SNATCHING),"Snatching rune is idle while catching is off");
+            player.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(ModItems.RUNE_ORBITAL.get()));
+            h.assertFalse(com.timestop.combat.RuneManager.hasRune(player,com.timestop.item.rune.RuneType.ORBITAL),"Orbital catch is idle while catching is off");
+            player.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(ModItems.RUNE_DEFLECTION.get()));
+            h.assertTrue(com.timestop.combat.RuneManager.hasRune(player,com.timestop.item.rune.RuneType.DEFLECTION),"Other runes are not affected");
+            new com.timestop.network.SnatchProjectilePacket(arrow.getId()).handle(player);
+            h.assertFalse(arrow.isRemoved(),"Right-click snatching does nothing while catching is off");
+            commands.performPrefixedCommand(player.createCommandSourceStack().withPermission(0),"timestop catching on");
+            h.assertFalse(CatchingPreference.isDisabled(player),"Catching can be turned back on");
+            new com.timestop.network.SnatchProjectilePacket(arrow.getId()).handle(player);
+            h.assertTrue(arrow.isRemoved(),"Right-click snatching works again once catching is on");
+            player.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(ModItems.RUNE_SNATCHING.get()));
+            h.assertTrue(com.timestop.combat.RuneManager.hasRune(player,com.timestop.item.rune.RuneType.SNATCHING),"Snatching rune works again");
+            new com.timestop.network.SetCatchingDisabledPacket(true).handle(player);
+            h.assertTrue(CatchingPreference.isDisabled(player),"The settings screen's packet turns catching off");
+        } finally {CatchingPreference.forget(player.getUUID());stop(h);arrow.discard();player.discard();}h.succeed();
+    }
 }

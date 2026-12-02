@@ -40,6 +40,7 @@ public class FabricNetworkHelper implements INetworkHelper {
         registerServer(UpdateSpeedConfigPacket.ID, UpdateSpeedConfigPacket::new);
         registerServer(UpdateSwimmingConfigPacket.ID, UpdateSwimmingConfigPacket::new);
         registerServer(com.timestop.network.SetCasualAccelerationPacket.ID, com.timestop.network.SetCasualAccelerationPacket::new);
+        registerServer(com.timestop.network.SetCatchingDisabledPacket.ID, com.timestop.network.SetCatchingDisabledPacket::new);
         registerServer(ToggleMatrixRunePacket.ID, ToggleMatrixRunePacket::new);
         registerServer(SetRewindExemptPacket.ID, SetRewindExemptPacket::new);
     }
@@ -63,6 +64,7 @@ public class FabricNetworkHelper implements INetworkHelper {
         registerClient(RewindFadePacket.ID, RewindFadePacket::new);
         registerClient(SyncRewindAllowedPacket.ID, SyncRewindAllowedPacket::new);
         registerClient(SyncRewindExemptAllowedPacket.ID, SyncRewindExemptAllowedPacket::new);
+        registerClient(com.timestop.network.SyncCatchingDisabledPacket.ID, com.timestop.network.SyncCatchingDisabledPacket::new);
     }
 
     private static <T extends IServerboundPacket> void registerServer(ResourceLocation id, net.minecraft.network.FriendlyByteBuf.Reader<T> decoder) {
