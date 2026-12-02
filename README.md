@@ -175,14 +175,14 @@ Requires Operator permission (Level 2):
 ## Installation
 
 ### Minecraft 1.20.1 (Java 17)
-- **Fabric**: Install Fabric Loader (0.15.11+) + Fabric API. Place `timestop-fabric-1.20.1-1.8.4.jar` in `.minecraft/mods`.
-- **Forge**: Install Minecraft Forge (47.3.0+). Place `timestop-forge-1.20.1-1.8.4.jar` in `.minecraft/mods`.
+- **Fabric**: Install Fabric Loader (0.15.11+) + Fabric API. Place `timestop-fabric-1.20.1-1.8.5.jar` in `.minecraft/mods`.
+- **Forge**: Install Minecraft Forge (47.3.0+). Place `timestop-forge-1.20.1-1.8.5.jar` in `.minecraft/mods`.
 - *(Optional)*: Install **Timeless and Classics Zero (TACZ)** for native firearm integration.
 
 ### Minecraft 1.21.1 (Java 21)
-- **Fabric**: Install Fabric Loader (0.16.10+) + Fabric API (0.116.17+). Place `timestop-fabric-1.21.1-1.8.4.jar` in `.minecraft/mods`.
-- **Forge**: Install Minecraft Forge (52.1.16+). Place `timestop-forge-1.21.1-1.8.4.jar` in `.minecraft/mods`.
-- **NeoForge**: Install NeoForge (21.1.75+). Place `timestop-neoforge-1.21.1-1.8.4.jar` in `.minecraft/mods`.
+- **Fabric**: Install Fabric Loader (0.16.10+) + Fabric API (0.116.17+). Place `timestop-fabric-1.21.1-1.8.5.jar` in `.minecraft/mods`.
+- **Forge**: Install Minecraft Forge (52.1.16+). Place `timestop-forge-1.21.1-1.8.5.jar` in `.minecraft/mods`.
+- **NeoForge**: Install NeoForge (21.1.75+). Place `timestop-neoforge-1.21.1-1.8.5.jar` in `.minecraft/mods`.
 - Install only the JAR matching your loader. Fabric also requires Fabric API for Minecraft 1.21.1.
 - *(Optional)*: For native firearm integration, use the [tested TaCZ port for your loader](integration/readiness/TACZ_PARITY.md#fixed-targets). Tested with NeoForge **21.1.233** with MUKSC r7, Fabric Loader **0.17.2** with Refabricated 0.7.1 and Config API Port, and Forge **52.1.16** with MUKSC r1. TaCZ remains a separate download.
 

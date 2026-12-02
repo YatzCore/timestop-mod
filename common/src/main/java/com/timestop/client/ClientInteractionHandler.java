@@ -109,7 +109,8 @@ public class ClientInteractionHandler {
             return false;
         }
 
-        // 2. RIGHT-CLICK (Use / Snatch / Pluck into Inventory)
+        // 2. RIGHT-CLICK (Use / Snatch / Pluck into Inventory); players can turn catching off in the settings or with /timestop catching
+        if (com.timestop.config.TimeStopConfig.CLIENT.disableProjectileCatching.get()) return false;
         Projectile targetedProjectile = findTargetedProjectile(mc);
         if (targetedProjectile != null) {
             ModMessages.sendToServer(new SnatchProjectilePacket(targetedProjectile.getId()));

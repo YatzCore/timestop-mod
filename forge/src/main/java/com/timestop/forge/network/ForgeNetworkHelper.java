@@ -16,7 +16,7 @@ import net.minecraftforge.network.SimpleChannel;
 import java.util.function.Function;
 
 public class ForgeNetworkHelper implements INetworkHelper {
-    private static final int PROTOCOL_VERSION = 6;
+    private static final int PROTOCOL_VERSION = 7;
     public static final SimpleChannel INSTANCE = ChannelBuilder.named(ResourceLocation.fromNamespaceAndPath(TimeStopMod.MOD_ID, "main"))
             .networkProtocolVersion(PROTOCOL_VERSION)
             .acceptedVersions(Channel.VersionTest.exact(PROTOCOL_VERSION))
@@ -49,6 +49,7 @@ public class ForgeNetworkHelper implements INetworkHelper {
         registerServer(UpdateSpeedConfigPacket.class, UpdateSpeedConfigPacket::new);
         registerServer(UpdateSwimmingConfigPacket.class, UpdateSwimmingConfigPacket::new);
         registerServer(com.timestop.network.SetCasualAccelerationPacket.class, com.timestop.network.SetCasualAccelerationPacket::new);
+        registerServer(com.timestop.network.SetCatchingDisabledPacket.class, com.timestop.network.SetCatchingDisabledPacket::new);
 
         // Clientbound packets
         registerClient(TimeStopSyncPacket.class, TimeStopSyncPacket::new);
@@ -69,6 +70,7 @@ public class ForgeNetworkHelper implements INetworkHelper {
         registerClient(RewindFadePacket.class, RewindFadePacket::new);
         registerClient(SyncRewindAllowedPacket.class, SyncRewindAllowedPacket::new);
         registerClient(SyncRewindExemptAllowedPacket.class, SyncRewindExemptAllowedPacket::new);
+        registerClient(com.timestop.network.SyncCatchingDisabledPacket.class, com.timestop.network.SyncCatchingDisabledPacket::new);
     }
 
     private static <T extends IServerboundPacket> void registerServer(Class<T> type, Function<FriendlyByteBuf, T> decoder) {

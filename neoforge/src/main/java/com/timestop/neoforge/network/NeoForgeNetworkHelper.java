@@ -40,11 +40,12 @@ public class NeoForgeNetworkHelper implements INetworkHelper {
     private static final Map<ResourceLocation, Function<FriendlyByteBuf, IClientboundPacket>> CLIENT_DECODERS = new ConcurrentHashMap<>();
 
     public static void registerPayloadHandlers(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("timestop").versioned("1.8.3-casual-acceleration");
+        PayloadRegistrar registrar = event.registrar("timestop").versioned("1.8.5-catching-toggle");
 
         registerServer(SetPedestalRadiusPacket.ID, SetPedestalRadiusPacket::new);
         registerClient(SyncRewindAllowedPacket.ID, SyncRewindAllowedPacket::new);
         registerClient(SyncRewindExemptAllowedPacket.ID, SyncRewindExemptAllowedPacket::new);
+        registerClient(com.timestop.network.SyncCatchingDisabledPacket.ID, com.timestop.network.SyncCatchingDisabledPacket::new);
         // Serverbound packets
         registerServer(ToggleTimeStopPacket.ID, ToggleTimeStopPacket::new);
         registerServer(SuperhotSyncPacket.ID, SuperhotSyncPacket::new);
@@ -70,6 +71,7 @@ public class NeoForgeNetworkHelper implements INetworkHelper {
         registerServer(UpdateSpeedConfigPacket.ID, UpdateSpeedConfigPacket::new);
         registerServer(UpdateSwimmingConfigPacket.ID, UpdateSwimmingConfigPacket::new);
         registerServer(com.timestop.network.SetCasualAccelerationPacket.ID, com.timestop.network.SetCasualAccelerationPacket::new);
+        registerServer(com.timestop.network.SetCatchingDisabledPacket.ID, com.timestop.network.SetCatchingDisabledPacket::new);
 
         // Clientbound packets
         registerClient(TimeStopSyncPacket.ID, TimeStopSyncPacket::new);

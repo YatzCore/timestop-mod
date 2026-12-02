@@ -114,4 +114,6 @@ public class ParityTests {
     public static void localFieldDoesNotFollowTheOwnerAcrossDimensions(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().localFieldDoesNotFollowTheOwnerAcrossDimensions(h);}
     @GameTest(template="parity_empty",batch="edge_cases")
     public static void remoteServerSpeedsNeverReachTheLocalConfigFile(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().remoteServerSpeedsNeverReachTheLocalConfigFile(h);}
+    @GameTest(template="parity_empty",batch="edge_cases")
+    public static void playerCanDisableProjectileCatching(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().playerCanDisableProjectileCatching(h);}
 }

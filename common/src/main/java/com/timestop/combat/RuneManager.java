@@ -174,6 +174,9 @@ public class RuneManager {
 
     public static boolean hasRune(@Nullable Player player, RuneType type) {
         if (player == null || type == null || !player.isAlive()) return false;
+        // Players who turned projectile catching off never get the catching runes' behavior.
+        if ((type == RuneType.SNATCHING || type == RuneType.ORBITAL)
+                && com.timestop.core.CatchingPreference.isDisabled(player)) return false;
 
         // 1. Creative Watch Rune Matrix check (offhand, mainhand, inventory)
         ItemStack offhand = player.getOffhandItem();

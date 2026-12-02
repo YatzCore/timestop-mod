@@ -1,3 +1,10 @@
+# Minecraft 1.21.1 — 1.8.5 — Turn projectile catching off
+
+- New **Catch projectiles** setting (H → Visuals & FX, also reachable from the watch's settings screen): turn it OFF and you never catch projectiles. It switches off right-click snatching, the Rune of Snatching's auto-collect and the Orbital rune's auto-catch. Other runes (Deflection, Phasing, Kinetic Barrier, ...) are unaffected. Per-player, saved in your client config; default ON, so nothing changes unless you turn it off.
+- New command **`/timestop catching [on|off]`**: any player (no operator needed) can switch their own catching on or off, or check its state. The settings screen and the command stay in sync.
+- The settings screen is one row taller.
+- Network protocol changed (Forge 7, NeoForge payload 1.8.5-catching-toggle): two new packets; use 1.8.5 on both client and server.
+
 # Minecraft 1.21.1 — 1.8.4
 
 - Rune of the Tachyon: the documented 3x mining speed in Slow Motion / Matrix now actually applies (it was missing on all 1.21.1 loaders).

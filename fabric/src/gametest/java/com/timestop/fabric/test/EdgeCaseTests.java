@@ -20,4 +20,6 @@ public class EdgeCaseTests implements FabricGameTest {
     public void localFieldDoesNotFollowTheOwnerAcrossDimensions(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().localFieldDoesNotFollowTheOwnerAcrossDimensions(h);}
     @GameTest(template=EMPTY_STRUCTURE,batch="edge_cases")
     public void remoteServerSpeedsNeverReachTheLocalConfigFile(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().remoteServerSpeedsNeverReachTheLocalConfigFile(h);}
+    @GameTest(template=EMPTY_STRUCTURE,batch="edge_cases")
+    public void playerCanDisableProjectileCatching(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().playerCanDisableProjectileCatching(h);}
 }

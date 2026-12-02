@@ -13,6 +13,7 @@ public final class ProjectileInteraction {
 
     /** Both the use-entity callback and custom packet share the same authoritative catch. */
     public static boolean snatch(Player player, Projectile projectile) {
+        if (com.timestop.core.CatchingPreference.isDisabled(player)) return false;
         if (player.level().isClientSide || !player.isAlive() || player.isSpectator()
                 || player.level() != projectile.level() || !ProjectileCombatHelper.isActiveInFlight(projectile)
                 || player.distanceToSqr(projectile) > 25 || TemporalBubbleManager.isEntityInStasis(player)) return false;

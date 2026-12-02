@@ -377,7 +377,7 @@ public class PredictionVisualScene {
                 com.timestop.network.ModMessages.sendToServer(new com.timestop.network.UpdateSwimmingConfigPacket(false));
         }
         if(ticks==725) {
-            int mx=(mc.screen.width-320)/2,my=(mc.screen.height-304)/2; // settings modal height (304 since the Casual row was added)
+            int mx=(mc.screen.width-320)/2,my=(mc.screen.height-323)/2; // settings modal height (323 since the Catch projectiles row was added)
             mc.screen.mouseClicked(mx+270,my+48+19*10+7,0);
         }
         if(ticks==735) {

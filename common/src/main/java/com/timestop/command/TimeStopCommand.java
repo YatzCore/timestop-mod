@@ -22,6 +22,11 @@ import java.util.Collection;
 public class TimeStopCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("timestop")
+                // Personal preference: any player may turn their own projectile catching on or off.
+                .then(Commands.literal("catching")
+                        .executes(ctx -> catching(ctx.getSource(), null))
+                        .then(Commands.literal("on").executes(ctx -> catching(ctx.getSource(), true)))
+                        .then(Commands.literal("off").executes(ctx -> catching(ctx.getSource(), false))))
                 .then(Commands.literal("pedestal").requires(source -> source.hasPermission(2))
                         .then(Commands.literal("affectplayers")
                                 .executes(ctx -> pedestalPlayers(ctx.getSource(), null))
@@ -310,6 +315,19 @@ public class TimeStopCommand {
         } else {
             return startTimeStop(source, durationTicks, mode);
         }
+    }
+
+    /** Your own projectile catching: right-click snatching, the Rune of Snatching and the Orbital rune's auto-catch. */
+    private static int catching(CommandSourceStack source, Boolean enabled) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (enabled != null) {
+            com.timestop.core.CatchingPreference.setDisabled(player.getUUID(), !enabled);
+            com.timestop.network.ModMessages.sendToPlayer(new com.timestop.network.SyncCatchingDisabledPacket(!enabled), player);
+        }
+        boolean on = !com.timestop.core.CatchingPreference.isDisabled(player);
+        source.sendSuccess(() -> Component.literal("Projectile catching (snatching and orbital catch) is " + (on ? "ON" : "OFF")
+                + ". Use /timestop catching " + (on ? "off" : "on") + " to switch."), false);
+        return on ? 1 : 0;
     }
 
     private static int pedestalPlayers(CommandSourceStack source, Boolean enabled) {

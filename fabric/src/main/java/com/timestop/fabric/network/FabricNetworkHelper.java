@@ -75,6 +75,7 @@ public class FabricNetworkHelper implements INetworkHelper {
         registerServer(UpdateSpeedConfigPacket.ID, UpdateSpeedConfigPacket::new);
         registerServer(UpdateSwimmingConfigPacket.ID, UpdateSwimmingConfigPacket::new);
         registerServer(com.timestop.network.SetCasualAccelerationPacket.ID, com.timestop.network.SetCasualAccelerationPacket::new);
+        registerServer(com.timestop.network.SetCatchingDisabledPacket.ID, com.timestop.network.SetCatchingDisabledPacket::new);
 
         ServerPlayNetworking.registerGlobalReceiver(RawModPayload.TYPE, (payload, context) -> {
             Function<FriendlyByteBuf, IServerboundPacket> decoder = SERVER_DECODERS.get(payload.packetId());
@@ -105,6 +106,7 @@ public class FabricNetworkHelper implements INetworkHelper {
         registerClient(RewindFadePacket.ID, RewindFadePacket::new);
         registerClient(SyncRewindAllowedPacket.ID, SyncRewindAllowedPacket::new);
         registerClient(SyncRewindExemptAllowedPacket.ID, SyncRewindExemptAllowedPacket::new);
+        registerClient(com.timestop.network.SyncCatchingDisabledPacket.ID, com.timestop.network.SyncCatchingDisabledPacket::new);
 
         ClientPlayNetworking.registerGlobalReceiver(RawModPayload.TYPE, (payload, context) -> {
             Function<FriendlyByteBuf, IClientboundPacket> decoder = CLIENT_DECODERS.get(payload.packetId());
