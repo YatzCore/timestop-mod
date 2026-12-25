@@ -173,20 +173,44 @@ public enum WatchTier {
         return hasRuneSocket;
     }
 
+    private static final Set<TimeMode> ALL_BASE_MODES = Collections.unmodifiableSet(new LinkedHashSet<>(java.util.List.of(
+            TimeMode.SLOW_MOTION, TimeMode.FAST_FORWARD, TimeMode.DECELERATION_FIELD, TimeMode.SUPERHOT,
+            TimeMode.MATRIX, TimeMode.TIME_STOP, TimeMode.REWIND, TimeMode.TIME_PREDICTION
+    )));
+
+    private static volatile boolean clientUnlockAllModes = false;
+
+    public static void setClientUnlockAllModes(boolean unlockAllModes) {
+        clientUnlockAllModes = unlockAllModes;
+    }
+
+    public static void clearClientOverrides() {
+        clientUnlockAllModes = false;
+    }
+
+    public static boolean isUnlockAllModesActive() {
+        if (com.timestop.platform.Services.PLATFORM.getCurrentServer() != null) {
+            return com.timestop.core.TimeStopSavedData.get().isUnlockAllModes();
+        }
+        return clientUnlockAllModes;
+    }
+
     public Set<TimeMode> getUnlockedModes() {
+        Set<TimeMode> base = isUnlockAllModesActive() ? ALL_BASE_MODES : unlockedModes;
         if (!com.timestop.core.TimeStopManager.isRewindAllowed()) {
-            Set<TimeMode> filtered = new LinkedHashSet<>(unlockedModes);
+            Set<TimeMode> filtered = new LinkedHashSet<>(base);
             filtered.remove(TimeMode.REWIND);
             return Collections.unmodifiableSet(filtered);
         }
-        return unlockedModes;
+        return base;
     }
 
     public boolean isModeUnlocked(TimeMode mode) {
-        if (mode == TimeMode.REWIND && !com.timestop.core.TimeStopManager.isRewindAllowed()) {
+        TimeMode base = mode.baseMode();
+        if (base == TimeMode.REWIND && !com.timestop.core.TimeStopManager.isRewindAllowed()) {
             return false;
         }
-        return unlockedModes.contains(mode.baseMode());
+        return isUnlockAllModesActive() ? ALL_BASE_MODES.contains(base) : unlockedModes.contains(base);
     }
 
     public static WatchTier getMinimumTierFor(TimeMode mode) {

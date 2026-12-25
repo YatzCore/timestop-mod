@@ -23,7 +23,11 @@ public final class RewindPlaybackFeedback {
                     ? String.format(Locale.ROOT, " Some history has been trimmed by the memory budget (%d MB used / %d MB cap).",
                         (usedBytes + 1024 * 1024 - 1) / (1024 * 1024), maxBytes / (1024 * 1024))
                     : " The buffer is still filling or earlier history was already rewound.";
-            player.displayClientMessage(Component.literal(message), false);
+            if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                com.timestop.network.ModMessages.sendToPlayer(new com.timestop.network.RewindFeedbackPacket(message, false), sp);
+            } else {
+                player.displayClientMessage(Component.literal(message), false);
+            }
         }
     }
 }

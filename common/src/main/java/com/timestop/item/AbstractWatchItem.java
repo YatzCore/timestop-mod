@@ -108,6 +108,32 @@ public abstract class AbstractWatchItem extends Item {
         stack.getOrCreateTag().putBoolean("GlobalScope", global);
     }
 
+    public static boolean hasRewindSeconds(ItemStack stack) {
+        return stack.hasTag() && stack.getTag().contains("RewindSeconds", Tag.TAG_ANY_NUMERIC);
+    }
+
+    public static int getRewindSeconds(ItemStack stack) {
+        int max = com.timestop.config.TimeStopConfig.rewindDurationSeconds();
+        if (hasRewindSeconds(stack)) {
+            int val = stack.getTag().getInt("RewindSeconds");
+            if (val > 0) return Math.max(1, Math.min(max, val));
+        }
+        return max;
+    }
+
+    public static void setRewindSeconds(ItemStack stack, int seconds) {
+        int max = com.timestop.config.TimeStopConfig.rewindDurationSeconds();
+        stack.getOrCreateTag().putInt("RewindSeconds", Math.max(1, Math.min(max, seconds)));
+    }
+
+    public static boolean isSelfRewindInventory(ItemStack stack) {
+        return stack.hasTag() && stack.getTag().getBoolean("SelfRewindInventory");
+    }
+
+    public static void setSelfRewindInventory(ItemStack stack, boolean rollback) {
+        stack.getOrCreateTag().putBoolean("SelfRewindInventory", rollback);
+    }
+
     public static double getBubbleRadius(ItemStack stack) {
         if (!(stack.getItem() instanceof AbstractWatchItem watch)) return WatchTier.CREATIVE.getBubbleRadius();
         if (watch.getTier() == WatchTier.CREATIVE && stack.hasTag() && stack.getTag().contains("BubbleRadius", Tag.TAG_ANY_NUMERIC)) {
@@ -322,6 +348,10 @@ public abstract class AbstractWatchItem extends Item {
 
         // NORMAL RIGHT CLICK: Activate or Stop!
         if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
+            if (!com.timestop.core.TimeStopSavedData.get().canPlayerUse(player.getUUID())) {
+                player.displayClientMessage(Component.literal("Only the authorized player(s) can use chronos watches.").withStyle(ChatFormatting.RED), true);
+                return InteractionResultHolder.fail(stack);
+            }
             boolean isOmnipotentActive = TimeStopManager.isGlobalTimeStopActive() || com.timestop.core.TemporalBubbleManager.hasCreativeBubble();
             if (isOmnipotentActive) {
                 if (!player.isCreative() && !player.hasPermissions(2) && !player.getUUID().equals(TimeStopManager.getInitiatorUuid())) {
@@ -331,6 +361,7 @@ public abstract class AbstractWatchItem extends Item {
             }
 
             if (com.timestop.core.rewind.LocalRewind.cancel(player.getUUID())) return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
+            if (com.timestop.core.rewind.SelfRewind.cancel(player.getUUID())) return InteractionResultHolder.sidedSuccess(stack, level.isClientSide());
             com.timestop.core.TemporalBubble existing = com.timestop.core.TemporalBubbleManager.getPlayerBubble(player.getUUID());
             if (existing != null) {
                 com.timestop.core.TemporalBubbleManager.stopBubble(serverLevel, existing);
@@ -378,6 +409,14 @@ public abstract class AbstractWatchItem extends Item {
                 .append(mode.getFormattedComponent()));
         tooltipComponents.add(Component.literal("Mode Info: ").withStyle(ChatFormatting.GRAY)
                 .append(mode.getDescriptionComponent()));
+        if (mode.baseMode() == TimeMode.REWIND) {
+            tooltipComponents.add(Component.literal("- Rewind: ").withStyle(ChatFormatting.GRAY)
+                    .append(Component.literal(getRewindSeconds(stack) + "s").withStyle(ChatFormatting.LIGHT_PURPLE))
+                    .append(Component.literal(" | Target: ").withStyle(ChatFormatting.GRAY))
+                    .append(Component.literal(mode == TimeMode.SELF_REWIND
+                            ? (isSelfRewindInventory(stack) ? "Self + Inventory" : "Self (Keep Inv)")
+                            : "World").withStyle(ChatFormatting.AQUA)));
+        }
 
         if (this.tier == WatchTier.CREATIVE || isGlobalScope(stack)) {
             boolean global = isGlobalScope(stack);
@@ -411,10 +450,10 @@ public abstract class AbstractWatchItem extends Item {
                 int activeCount = getActiveMatrixRuneCount(stack);
                 tooltipComponents.add(Component.literal("Rune Matrix: ").withStyle(ChatFormatting.GOLD)
                         .append(Component.literal(activeCount + " / 15 Active").withStyle(activeCount > 0 ? ChatFormatting.GREEN : ChatFormatting.GRAY)));
-                tooltipComponents.add(Component.literal("Rewind Self: ").withStyle(ChatFormatting.GRAY)
+                tooltipComponents.add(Component.literal("World Rewind (You): ").withStyle(ChatFormatting.GRAY)
                         .append(isRewindInitiatorExempt(stack)
-                                ? Component.literal("Exempt (World only)").withStyle(ChatFormatting.GOLD)
-                                : Component.literal("Included (Normal)").withStyle(ChatFormatting.GREEN)));
+                                ? Component.literal("Stay (Exempt)").withStyle(ChatFormatting.GOLD)
+                                : Component.literal("Rewind (Included)").withStyle(ChatFormatting.GREEN)));
                 tooltipComponents.add(Component.literal("  Shift + Right-Click to configure").withStyle(ChatFormatting.DARK_AQUA));
             } else {
                 RuneType runeType = getSocketedRuneType(stack);

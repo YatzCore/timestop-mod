@@ -298,4 +298,209 @@ public class EdgeCaseTests {
             h.assertTrue(CatchingPreference.isDisabled(player),"The settings screen's packet turns catching off");
         } finally {CatchingPreference.forget(player.getUUID());stop(h);arrow.discard();player.discard();}h.succeed();
     }
+
+    @GameTest(template="deceleration_empty",batch="edge_cases")
+    public static void selfRewindRestoresPlayerWithoutTouchingWorldOrInventory(GameTestHelper h) {
+        var p=center(h);var owner=player(h,p);var other=player(h,p.add(2,0,0));
+        var blockPos=h.absolutePos(new BlockPos(2,2,2));
+        var buffer=com.timestop.core.rewind.TickRecorder.getInstance().getTimelineBuffer();
+        boolean oldRewind=TimeStopManager.isRewindAllowed();
+        try {
+            TimeStopManager.setRewindAllowed(true);
+            h.getLevel().setBlockAndUpdate(blockPos,Blocks.GOLD_BLOCK.defaultBlockState());
+            owner.setHealth(20.0F);
+            owner.getInventory().setItem(0,ItemStack.EMPTY);
+            var frame=new com.timestop.core.rewind.data.TickFrame(h.getLevel().getGameTime());
+            frame.putPlayerDelta(com.timestop.core.rewind.data.PlayerDelta.fromPlayer(owner));
+            frame.putPlayerDelta(com.timestop.core.rewind.data.PlayerDelta.fromPlayer(other));
+            buffer.pushFrame(frame);
+            int countBefore=buffer.getFrameCount();
+
+            owner.setPos(p.add(10,0,0));
+            owner.setHealth(8.0F);
+            owner.getInventory().setItem(0,new ItemStack(Items.DIAMOND));
+            h.getLevel().setBlockAndUpdate(blockPos,Blocks.DIAMOND_BLOCK.defaultBlockState());
+            other.setPos(p.add(7,0,0));
+
+            var res=com.timestop.core.rewind.SelfRewind.execute(owner,5,false);
+            h.assertTrue(res.success(),"Self rewind succeeded: "+res.warnings());
+            h.assertTrue(owner.position().distanceTo(p)<0.1,"Owner position restored");
+            h.assertTrue(Math.abs(owner.getHealth()-20.0F)<0.01F,"Owner health restored");
+            h.assertTrue(owner.getInventory().getItem(0).is(Items.DIAMOND),"Owner kept current inventory by default");
+            h.assertTrue(other.position().distanceTo(p.add(7,0,0))<0.1,"Other player stayed untouched");
+            h.assertTrue(h.getLevel().getBlockState(blockPos).is(Blocks.DIAMOND_BLOCK),"World block stayed untouched");
+            h.assertTrue(buffer.getFrameCount()>=countBefore,"Self rewind did not consume shared timeline frames");
+        } finally {stop(h);TimeStopManager.setRewindAllowed(oldRewind);owner.discard();other.discard();}h.succeed();
+    }
+
+    @GameTest(template="deceleration_empty",batch="edge_cases")
+    public static void selfRewindWithInventoryOption(GameTestHelper h) {
+        var p=center(h);var owner=player(h,p);
+        var buffer=com.timestop.core.rewind.TickRecorder.getInstance().getTimelineBuffer();
+        boolean oldRewind=TimeStopManager.isRewindAllowed();
+        try {
+            TimeStopManager.setRewindAllowed(true);
+            owner.getInventory().setItem(0,new ItemStack(Items.IRON_INGOT));
+            var frame=new com.timestop.core.rewind.data.TickFrame(h.getLevel().getGameTime());
+            frame.putPlayerDelta(com.timestop.core.rewind.data.PlayerDelta.fromPlayer(owner));
+            buffer.pushFrame(frame);
+            owner.getInventory().setItem(0,new ItemStack(Items.EMERALD));
+            var res=com.timestop.core.rewind.SelfRewind.execute(owner,5,true);
+            h.assertTrue(res.success(),"Self rewind with inventory succeeded");
+            h.assertTrue(owner.getInventory().getItem(0).is(Items.IRON_INGOT),"Inventory rolled back when opted in");
+        } finally {stop(h);TimeStopManager.setRewindAllowed(oldRewind);owner.discard();}h.succeed();
+    }
+
+    @GameTest(template="deceleration_empty",batch="edge_cases")
+    public static void perWatchRewindDurationClampsToServerBuffer(GameTestHelper h) {
+        var p=center(h);var owner=player(h,p);
+        int oldBuf=TimeStopConfig.COMMON.rewindHistorySeconds.get();
+        try {
+            TimeStopConfig.COMMON.rewindHistorySeconds.set(10);
+            var watch=new ItemStack(ModItems.DIAMOND_WATCH.get());
+            owner.setItemInHand(InteractionHand.MAIN_HAND,watch);
+            h.assertTrue(AbstractWatchItem.getRewindSeconds(watch)==10,"Defaults to server rewind buffer");
+            new com.timestop.network.SetRewindSettingsPacket(WatchTarget.inHand(InteractionHand.MAIN_HAND),999,true).handle(owner);
+            h.assertTrue(AbstractWatchItem.getRewindSeconds(watch)==10,"High duration clamps to server buffer");
+            h.assertTrue(AbstractWatchItem.isSelfRewindInventory(watch),"Self-rewind inventory flag saved");
+            new com.timestop.network.SetRewindSettingsPacket(WatchTarget.inHand(InteractionHand.MAIN_HAND),0,false).handle(owner);
+            h.assertTrue(AbstractWatchItem.getRewindSeconds(watch)==1,"Low duration clamps to 1s");
+            h.assertFalse(AbstractWatchItem.isSelfRewindInventory(watch),"Self-rewind inventory flag cleared");
+            new com.timestop.network.SetRewindSettingsPacket(WatchTarget.inHand(InteractionHand.MAIN_HAND),4,false).handle(owner);
+            h.assertTrue(AbstractWatchItem.getRewindSeconds(watch)==4,"In-range duration persists on watch");
+        } finally {stop(h);TimeStopConfig.COMMON.rewindHistorySeconds.set(oldBuf);owner.discard();}h.succeed();
+    }
+
+    @GameTest(template="deceleration_empty",batch="edge_cases")
+    public static void ownerAllowlistBlocksUnauthorizedPlayers(GameTestHelper h) {
+        var p=center(h);var owner=player(h,p);var other=player(h,p.add(2,0,0));
+        var data=TimeStopSavedData.get();
+        try {
+            data.clearAllowedUsers();
+            h.assertFalse(data.isOwnerLocked(),"Unlocked when allowlist is empty");
+            data.setOwner(owner.getUUID());
+            h.assertTrue(data.isOwnerLocked() && data.canPlayerUse(owner.getUUID()) && !data.canPlayerUse(other.getUUID()),"Only owner is allowed");
+            var otherWatch=new ItemStack(ModItems.COPPER_WATCH.get());
+            AbstractWatchItem.setMode(otherWatch,TimeMode.SLOW_MOTION);
+            other.setItemInHand(InteractionHand.MAIN_HAND,otherWatch);
+            new com.timestop.network.SelectTimeModePacket(TimeMode.FAST_FORWARD,InteractionHand.MAIN_HAND).handle(other);
+            h.assertTrue(AbstractWatchItem.getMode(otherWatch)==TimeMode.SLOW_MOTION,"Unlisted player cannot switch mode");
+            new com.timestop.network.ToggleTimeStopPacket().handle(other);
+            h.assertTrue(TemporalBubbleManager.getPlayerBubble(other.getUUID())==null,"Unlisted player cannot activate watch");
+            data.addAllowedUser(other.getUUID());
+            h.assertTrue(data.canPlayerUse(other.getUUID()),"Added player is allowed");
+            data.removeAllowedUser(other.getUUID());
+            h.assertFalse(data.canPlayerUse(other.getUUID()),"Removed player is blocked again");
+            data.clearAllowedUsers();
+            h.assertTrue(!data.isOwnerLocked() && data.canPlayerUse(other.getUUID()),"Clearing restores open access");
+        } finally {data.clearAllowedUsers();stop(h);owner.discard();other.discard();}h.succeed();
+    }
+
+    @GameTest(template="deceleration_empty",batch="edge_cases")
+    public static void unlockAllModesUnlocksCopperTimeStopAndRespectsRewindToggle(GameTestHelper h) {
+        var data=TimeStopSavedData.get();
+        boolean oldUnlock=data.isUnlockAllModes();
+        boolean oldRewind=TimeStopManager.isRewindAllowed();
+        try {
+            data.setUnlockAllModes(false);
+            TimeStopManager.setRewindAllowed(true);
+            h.assertFalse(WatchTier.COPPER.isModeUnlocked(TimeMode.TIME_STOP),"Copper locks Time Stop by default");
+            data.setUnlockAllModes(true);
+            h.assertTrue(WatchTier.COPPER.isModeUnlocked(TimeMode.TIME_STOP),"Unlock-all opens Time Stop on Copper");
+            h.assertTrue(WatchTier.COPPER.isModeUnlocked(TimeMode.REWIND) && WatchTier.COPPER.isModeUnlocked(TimeMode.SELF_REWIND),"Unlock-all opens Rewind and Self Rewind on Copper");
+            TimeStopManager.setRewindAllowed(false);
+            h.assertFalse(WatchTier.COPPER.isModeUnlocked(TimeMode.REWIND) || WatchTier.COPPER.isModeUnlocked(TimeMode.SELF_REWIND),"Server rewind policy still blocks Rewind and Self Rewind");
+            h.assertTrue(WatchTier.COPPER.isModeUnlocked(TimeMode.TIME_STOP),"Non-rewind modes remain unlocked");
+        } finally {data.setUnlockAllModes(oldUnlock);TimeStopManager.setRewindAllowed(oldRewind);}h.succeed();
+    }
+
+    @GameTest(template="deceleration_empty",batch="edge_cases")
+    public static void remoteWatchConfigNeverLeaksToLocalFile(GameTestHelper h) {
+        int oldDur=TimeStopConfig.COMMON.copperDuration.get();
+        double oldRad=TimeStopConfig.COMMON.copperRadius.get();
+        int oldCd=TimeStopConfig.COMMON.copperCooldown.get();
+        try {
+            TimeStopConfig.setTierDuration(WatchTier.COPPER,7);
+            TimeStopConfig.setTierRadius(WatchTier.COPPER,11.0);
+            TimeStopConfig.setTierCooldown(WatchTier.COPPER,21);
+            TimeStopConfig.beginRemoteSync();
+            TimeStopConfig.setTierDuration(WatchTier.COPPER,99);
+            TimeStopConfig.setTierRadius(WatchTier.COPPER,55.0);
+            TimeStopConfig.setTierCooldown(WatchTier.COPPER,3);
+            TimeStopConfig.save();
+            var json=com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(java.nio.file.Path.of("config","timestop.json"))).getAsJsonObject();
+            h.assertTrue(json.getAsJsonObject("watch_durations_seconds").get("copperDuration").getAsInt()==7,"Local duration preserved");
+            h.assertTrue(json.getAsJsonObject("watch_radii").get("copperRadius").getAsDouble()==11.0,"Local radius preserved");
+            h.assertTrue(json.getAsJsonObject("watch_cooldowns_seconds").get("copperCooldown").getAsInt()==21,"Local cooldown preserved");
+            h.assertTrue(TimeStopConfig.getTierDuration(WatchTier.COPPER)==99,"Remote value active during session");
+            TimeStopConfig.endRemoteSync();
+            h.assertTrue(TimeStopConfig.getTierDuration(WatchTier.COPPER)==7 && TimeStopConfig.getTierRadius(WatchTier.COPPER)==11.0 && TimeStopConfig.getTierCooldown(WatchTier.COPPER)==21,"Local tier values restored");
+        } catch(java.io.IOException e) {throw new RuntimeException(e);
+        } finally {TimeStopConfig.endRemoteSync();TimeStopConfig.setTierDuration(WatchTier.COPPER,oldDur);TimeStopConfig.setTierRadius(WatchTier.COPPER,oldRad);TimeStopConfig.setTierCooldown(WatchTier.COPPER,oldCd);TimeStopConfig.save();}h.succeed();
+    }
+
+    @GameTest(template="deceleration_empty",batch="edge_cases")
+    public static void syncWatchConfigPacketRoundTrip(GameTestHelper h) {
+        var orig=new com.timestop.network.SyncWatchConfigPacket(new int[]{6,10,14,20,0},new double[]{8,14,22,32,64},new int[]{25,18,12,6,0},12,true,false);
+        var buf1=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        orig.toBytes(buf1);
+        var decoded=new com.timestop.network.SyncWatchConfigPacket(buf1);
+        var buf2=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        decoded.toBytes(buf2);
+        buf1.readerIndex(0);
+        byte[] a=new byte[buf1.readableBytes()];buf1.readBytes(a);
+        byte[] b=new byte[buf2.readableBytes()];buf2.readBytes(b);
+        h.assertTrue(Arrays.equals(a,b),"SyncWatchConfigPacket byte-exact round trip");
+        buf1.release();buf2.release();h.succeed();
+    }
+
+    @GameTest(template="deceleration_empty",batch="edge_cases")
+    public static void selfRewindContinuousPlaysBackPlayerSmoothlyWithoutTouchingWorld(GameTestHelper h) {
+        var p=center(h);var owner=player(h,p);
+        var server=h.getLevel().getServer();
+        var list=server.getPlayerList();
+        var byUuid=net.minecraft.server.players.PlayerList.class;
+        java.util.Map<UUID,net.minecraft.server.level.ServerPlayer> uuidMap=null;
+        try {
+            var f=byUuid.getDeclaredField("playersByUUID");f.setAccessible(true);
+            @SuppressWarnings("unchecked") var m=(java.util.Map<UUID,net.minecraft.server.level.ServerPlayer>)f.get(list);
+            uuidMap=m;uuidMap.put(owner.getUUID(),owner);
+        } catch(ReflectiveOperationException e) {throw new RuntimeException(e);}
+        var blockPos=h.absolutePos(new BlockPos(2,2,2));
+        var buffer=com.timestop.core.rewind.TickRecorder.getInstance().getTimelineBuffer();
+        boolean oldRewind=TimeStopManager.isRewindAllowed();
+        String oldMode=TimeStopConfig.COMMON.rewindMode.get();
+        double oldSpeed=TimeStopConfig.COMMON.rewindSpeed.get();
+        try {
+            TimeStopManager.setRewindAllowed(true);
+            TimeStopConfig.COMMON.rewindMode.set("CONTINUOUS");
+            TimeStopConfig.COMMON.rewindSpeed.set(1.0);
+            buffer.clear();
+            owner.getInventory().setItem(0,ItemStack.EMPTY);
+            for(int i=0;i<3;i++) {
+                owner.setPos(p.add(i*2,0,0));
+                var f=new com.timestop.core.rewind.data.TickFrame(h.getLevel().getGameTime()+i);
+                f.putPlayerDelta(com.timestop.core.rewind.data.PlayerDelta.fromPlayer(owner));
+                buffer.pushFrame(f);
+            }
+            int framesBefore=buffer.getFrameCount();
+            owner.setPos(p.add(10,0,0));
+            owner.getInventory().setItem(0,new ItemStack(Items.DIAMOND));
+            h.getLevel().setBlockAndUpdate(blockPos,Blocks.EMERALD_BLOCK.defaultBlockState());
+
+            boolean[] done={false};
+            h.assertTrue(com.timestop.core.rewind.SelfRewind.startContinuous(owner,5,false,()->done[0]=true),"Continuous self rewind started");
+            h.assertTrue(com.timestop.core.rewind.SelfRewind.isActive(owner.getUUID()),"Marked active during playback");
+            com.timestop.core.rewind.SelfRewind.tick(server);
+            h.assertTrue(owner.position().distanceTo(p.add(4,0,0))<0.1,"Tick 1 stepped to newest recorded frame (p+4)");
+            com.timestop.core.rewind.SelfRewind.tick(server);
+            h.assertTrue(owner.position().distanceTo(p.add(2,0,0))<0.1,"Tick 2 stepped to middle frame (p+2)");
+            com.timestop.core.rewind.SelfRewind.tick(server);
+            h.assertTrue(owner.position().distanceTo(p)<0.1,"Tick 3 finished at oldest frame (p)");
+            h.assertTrue(done[0] && !com.timestop.core.rewind.SelfRewind.isActive(owner.getUUID()),"Callback ran and job cleared");
+            h.assertTrue(owner.getInventory().getItem(0).is(Items.DIAMOND),"Inventory kept by default");
+            h.assertTrue(h.getLevel().getBlockState(blockPos).is(Blocks.EMERALD_BLOCK),"World block untouched");
+            h.assertTrue(buffer.getFrameCount()>=framesBefore,"TimelineBuffer frames not consumed");
+        } finally {com.timestop.core.rewind.SelfRewind.clear();TimeStopConfig.COMMON.rewindMode.set(oldMode);TimeStopConfig.COMMON.rewindSpeed.set(oldSpeed);TimeStopManager.setRewindAllowed(oldRewind);stop(h);if(uuidMap!=null)uuidMap.remove(owner.getUUID());owner.discard();}h.succeed();
+    }
 }

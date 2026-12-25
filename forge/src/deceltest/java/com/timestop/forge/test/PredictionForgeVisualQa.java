@@ -386,8 +386,8 @@ public class PredictionForgeVisualQa {
                 com.timestop.network.ModMessages.sendToServer(new com.timestop.network.UpdateSwimmingConfigPacket(false));
         }
         if(ticks==725) {
-            int mx=(mc.screen.width-320)/2,my=(mc.screen.height-323)/2; // settings modal height (323 since the Catch projectiles row was added)
-            mc.screen.mouseClicked(mx+270,my+48+19*10+7,0);
+            int mx=(mc.screen.width-320)/2,my=(mc.screen.height-294)/2; // compact settings modal height (fits guiScale 3 at 1600x900)
+            mc.screen.mouseClicked(mx+270,my+44+16*10+7,0);
         }
         if(ticks==735) {
             if(com.timestop.config.TimeStopConfig.COMMON.enableWaterWalkingInStasis.get()) throw new IllegalStateException("Swimming settings click did not reach server");

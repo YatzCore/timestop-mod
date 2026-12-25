@@ -12,7 +12,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public class ForgeNetworkHelper implements INetworkHelper {
-    private static final String PROTOCOL_VERSION = "20";
+    private static final String PROTOCOL_VERSION = "21";
     public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(TimeStopMod.MOD_ID, "main"),
             () -> PROTOCOL_VERSION,
@@ -51,12 +51,16 @@ public class ForgeNetworkHelper implements INetworkHelper {
         registerServer(com.timestop.network.SetCatchingDisabledPacket.class, com.timestop.network.SetCatchingDisabledPacket::new);
         registerServer(ToggleMatrixRunePacket.class, ToggleMatrixRunePacket::new);
         registerServer(SetRewindExemptPacket.class, SetRewindExemptPacket::new);
+        registerServer(SetRewindSettingsPacket.class, SetRewindSettingsPacket::new);
+        registerServer(UpdateWatchConfigPacket.class, UpdateWatchConfigPacket::new);
 
         // Clientbound packets
         registerClient(PredictionSnapshotPacket.class, PredictionSnapshotPacket::new);
         registerClient(ProjectileOwnerSyncPacket.class, ProjectileOwnerSyncPacket::new);
         registerClient(TimeStopSyncPacket.class, TimeStopSyncPacket::new);
         registerClient(SyncSpeedConfigPacket.class, SyncSpeedConfigPacket::new);
+        registerClient(SyncWatchConfigPacket.class, SyncWatchConfigPacket::new);
+        registerClient(RewindFeedbackPacket.class, RewindFeedbackPacket::new);
         registerClient(SyncOrbitCountPacket.class, SyncOrbitCountPacket::new);
         registerClient(SyncOrbitalEntityPacket.class, SyncOrbitalEntityPacket::new);
         registerClient(SyncRuneSocketPacket.class, SyncRuneSocketPacket::new);

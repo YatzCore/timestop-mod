@@ -29,6 +29,10 @@ public class ToggleTimeStopPacket implements IServerboundPacket {
     @Override
     public void handle(ServerPlayer player) {
         if (player != null && player.level() instanceof ServerLevel serverLevel) {
+            if (!com.timestop.core.TimeStopSavedData.get().canPlayerUse(player.getUUID())) {
+                player.displayClientMessage(Component.literal("Only the authorized player(s) can use chronos watches.").withStyle(net.minecraft.ChatFormatting.RED), true);
+                return;
+            }
             if (com.timestop.core.rewind.LocalRewind.cancel(player.getUUID())) return;
             boolean isOmnipotentActive = TimeStopManager.isGlobalTimeStopActive() || com.timestop.core.TemporalBubbleManager.hasCreativeBubble();
             if (isOmnipotentActive) {

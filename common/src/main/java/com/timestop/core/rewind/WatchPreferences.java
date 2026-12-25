@@ -27,6 +27,8 @@ public final class WatchPreferences {
    if(latest!=null && latest.is(result.getItem())) {
     AbstractWatchItem.setMode(result,AbstractWatchItem.getMode(latest));
     AbstractWatchItem.setGlobalScope(result,AbstractWatchItem.isGlobalScope(latest));
+    if (AbstractWatchItem.hasRewindSeconds(latest)) AbstractWatchItem.setRewindSeconds(result, AbstractWatchItem.getRewindSeconds(latest));
+    AbstractWatchItem.setSelfRewindInventory(result, AbstractWatchItem.isSelfRewindInventory(latest));
    }
   }
   return result;

@@ -43,6 +43,8 @@ public class FabricNetworkHelper implements INetworkHelper {
         registerServer(com.timestop.network.SetCatchingDisabledPacket.ID, com.timestop.network.SetCatchingDisabledPacket::new);
         registerServer(ToggleMatrixRunePacket.ID, ToggleMatrixRunePacket::new);
         registerServer(SetRewindExemptPacket.ID, SetRewindExemptPacket::new);
+        registerServer(SetRewindSettingsPacket.ID, SetRewindSettingsPacket::new);
+        registerServer(UpdateWatchConfigPacket.ID, UpdateWatchConfigPacket::new);
     }
 
     public static void registerClientReceivers() {
@@ -50,6 +52,8 @@ public class FabricNetworkHelper implements INetworkHelper {
         registerClient(ProjectileOwnerSyncPacket.ID, ProjectileOwnerSyncPacket::new);
         registerClient(TimeStopSyncPacket.ID, TimeStopSyncPacket::new);
         registerClient(SyncSpeedConfigPacket.ID, SyncSpeedConfigPacket::new);
+        registerClient(SyncWatchConfigPacket.ID, SyncWatchConfigPacket::new);
+        registerClient(RewindFeedbackPacket.ID, RewindFeedbackPacket::new);
         registerClient(SyncOrbitCountPacket.ID, SyncOrbitCountPacket::new);
         registerClient(SyncOrbitalEntityPacket.ID, SyncOrbitalEntityPacket::new);
         registerClient(SyncRuneSocketPacket.ID, SyncRuneSocketPacket::new);

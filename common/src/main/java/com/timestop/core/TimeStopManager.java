@@ -278,6 +278,7 @@ public class TimeStopManager {
                     resumeTime(server.overworld());
                 }
                 com.timestop.core.rewind.LocalRewind.clear();
+        com.timestop.core.rewind.SelfRewind.clear();
             }
             ModMessages.sendToClients(new com.timestop.network.SyncRewindAllowedPacket(allowed));
         }
@@ -403,9 +404,43 @@ public class TimeStopManager {
     }
 
     public static void startTimeStop(ServerLevel level, @Nullable Player initiator, int durationTicks, TimeMode mode) {
-        if (mode == TimeMode.REWIND && !isRewindAllowed()) {
+        if (initiator != null && !TimeStopSavedData.get().canPlayerUse(initiator.getUUID())) {
+            initiator.displayClientMessage(Component.literal("Only the authorized player(s) can use chronos watches.").withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        if (mode.baseMode() == TimeMode.REWIND && !isRewindAllowed()) {
             if (initiator != null) {
                 initiator.displayClientMessage(Component.literal("Rewind mode has been disabled by the server administrator!").withStyle(ChatFormatting.RED), true);
+            }
+            return;
+        }
+
+        if (mode == TimeMode.SELF_REWIND && initiator instanceof ServerPlayer player) {
+            net.minecraft.world.item.ItemStack watch = com.timestop.item.AbstractWatchItem.findActivationWatch(player);
+            com.timestop.item.AbstractWatchItem watchItem = watch.getItem() instanceof com.timestop.item.AbstractWatchItem w ? w : null;
+            int seconds = com.timestop.item.AbstractWatchItem.getRewindSeconds(watch);
+            boolean rollbackInv = com.timestop.item.AbstractWatchItem.isSelfRewindInventory(watch);
+            int cooldownTicks = watchItem != null ? watchItem.getTier().getCooldownTicks() : 300;
+            if ("CONTINUOUS".equalsIgnoreCase(com.timestop.config.TimeStopConfig.COMMON.rewindMode.get())) {
+                com.timestop.core.rewind.SelfRewind.startContinuous(player, seconds, rollbackInv, () -> {
+                    if (!player.isCreative() && watchItem != null && cooldownTicks > 0) {
+                        player.getCooldowns().addCooldown(watchItem, cooldownTicks);
+                    }
+                });
+                return;
+            }
+            var result = com.timestop.core.rewind.SelfRewind.execute(player, seconds, rollbackInv);
+            if (result.success()) {
+                level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, SoundSource.PLAYERS, 1.5F, 0.85F);
+                com.timestop.network.ModMessages.sendToPlayer(new com.timestop.network.RewindFadePacket(true), player);
+                com.timestop.network.ModMessages.sendToPlayer(new com.timestop.network.RewindFeedbackPacket(
+                        String.format(java.util.Locale.ROOT, "§d[TimeStop] Self rewind complete! §7(%.1fs)", seconds * 1.0), true), player);
+                if (!player.isCreative() && watchItem != null && cooldownTicks > 0) {
+                    player.getCooldowns().addCooldown(watchItem, cooldownTicks);
+                }
+            } else {
+                player.displayClientMessage(result.toComponent(), true);
             }
             return;
         }
@@ -423,8 +458,9 @@ public class TimeStopManager {
             com.timestop.item.AbstractWatchItem watchItem = watch.getItem() instanceof com.timestop.item.AbstractWatchItem w ? w : null;
             int cooldownTicks = watchItem != null ? watchItem.getTier().getCooldownTicks() : 300;
 
+            int watchRewindSec = com.timestop.item.AbstractWatchItem.getRewindSeconds(watch);
             if ("CONTINUOUS".equalsIgnoreCase(com.timestop.config.TimeStopConfig.COMMON.rewindMode.get())) {
-                int ticks = com.timestop.config.TimeStopConfig.COMMON.rewindHistorySeconds.get() * 20;
+                int ticks = watchRewindSec * 20;
                 com.timestop.core.rewind.LocalRewind.start(player, scope, ticks, () -> {
                     if (!player.isCreative() && watchItem != null && cooldownTicks > 0) {
                         player.getCooldowns().addCooldown(watchItem, cooldownTicks);
@@ -441,9 +477,13 @@ public class TimeStopManager {
                 com.timestop.network.ModMessages.sendToPlayer(new com.timestop.network.RewindFadePacket(true), player);
 
                 var result = com.timestop.core.rewind.RewindExecutor.execute(level.getServer(),
-                        com.timestop.config.TimeStopConfig.rewindDurationSeconds(),
+                        watchRewindSec,
                         player, com.timestop.config.TimeStopConfig.COMMON.rollbackPlayerInventory.get(), scope);
-                player.displayClientMessage(result.toComponent(), false);
+                if (result.success()) {
+                    com.timestop.network.ModMessages.sendToPlayer(new com.timestop.network.RewindFeedbackPacket(result.toComponent(), false), player);
+                } else {
+                    player.displayClientMessage(result.toComponent(), false);
+                }
 
                 if (result.success() && !player.isCreative() && watchItem != null && cooldownTicks > 0) {
                     player.getCooldowns().addCooldown(watchItem, cooldownTicks);
@@ -478,6 +518,7 @@ public class TimeStopManager {
         }
 
         com.timestop.core.rewind.LocalRewind.clear();
+        com.timestop.core.rewind.SelfRewind.clear();
         // Collapse all localized bubbles because global server time stop takes absolute precedence!
         TemporalBubbleManager.stopAllBubbles(level);
 
@@ -625,6 +666,7 @@ public class TimeStopManager {
         }
 
         com.timestop.core.rewind.LocalRewind.clear();
+        com.timestop.core.rewind.SelfRewind.clear();
         // Collapse all localized bubbles because global rewind takes precedence
         TemporalBubbleManager.stopAllBubbles(level);
 
@@ -752,6 +794,7 @@ public class TimeStopManager {
 
     public static void toggleTimeStop(ServerLevel level, Player player, int durationTicks, TimeMode mode) {
         if (com.timestop.core.rewind.LocalRewind.cancel(player.getUUID())) return;
+        if (com.timestop.core.rewind.SelfRewind.cancel(player.getUUID())) return;
         TemporalBubble existing = TemporalBubbleManager.getPlayerBubble(player.getUUID());
         if (existing != null) {
             TemporalBubbleManager.stopBubble(level, existing);
@@ -769,6 +812,7 @@ public class TimeStopManager {
         var currentServer = com.timestop.platform.Services.PLATFORM.getCurrentServer();
         if (currentServer != null) {
             com.timestop.core.rewind.LocalRewind.tick(currentServer);
+            com.timestop.core.rewind.SelfRewind.tick(currentServer);
             com.timestop.combat.RewindRuneManager.serverTick(currentServer);
         }
 
@@ -789,7 +833,8 @@ public class TimeStopManager {
                     if (initiatorUuid != null) {
                         ServerPlayer initiator = level.getServer().getPlayerList().getPlayer(initiatorUuid);
                         if (initiator != null) {
-                            initiator.displayClientMessage(Component.literal("§e[TimeStop] Rewind buffer exhausted; normal time resumed."), true);
+                            com.timestop.network.ModMessages.sendToPlayer(new com.timestop.network.RewindFeedbackPacket(
+                                    "§e[TimeStop] Rewind buffer exhausted; normal time resumed.", true), initiator);
                         }
                     }
                     resumeTime(level);
@@ -826,7 +871,8 @@ public class TimeStopManager {
                         if (initiatorUuid != null) {
                             ServerPlayer initiator = level.getServer().getPlayerList().getPlayer(initiatorUuid);
                             if (initiator != null) {
-                                initiator.displayClientMessage(Component.literal("§e[TimeStop] Rewind complete: all recorded history restored."), true);
+                                com.timestop.network.ModMessages.sendToPlayer(new com.timestop.network.RewindFeedbackPacket(
+                                        "§e[TimeStop] Rewind complete: all recorded history restored.", true), initiator);
                             }
                         }
                         resumeTime(level);
@@ -836,7 +882,8 @@ public class TimeStopManager {
                     if (initiatorUuid != null) {
                         ServerPlayer initiator = level.getServer().getPlayerList().getPlayer(initiatorUuid);
                         if (initiator != null) {
-                            initiator.displayClientMessage(Component.literal("§e[TimeStop] Rewind buffer exhausted; normal time resumed."), true);
+                            com.timestop.network.ModMessages.sendToPlayer(new com.timestop.network.RewindFeedbackPacket(
+                                    "§e[TimeStop] Rewind buffer exhausted; normal time resumed.", true), initiator);
                         }
                     }
                     resumeTime(level);
@@ -871,6 +918,7 @@ public class TimeStopManager {
 
     public static void reset() {
         com.timestop.core.rewind.LocalRewind.clear();
+        com.timestop.core.rewind.SelfRewind.clear();
         com.timestop.combat.RewindRuneManager.clearAllConsumptions();
         com.timestop.core.rewind.TickRecorder.getInstance().reset();
         timeStopped = false;

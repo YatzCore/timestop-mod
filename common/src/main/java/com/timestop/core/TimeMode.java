@@ -13,7 +13,8 @@ public enum TimeMode {
     REWIND("Rewind", ChatFormatting.DARK_PURPLE, "Rewinds the world, mobs, and player state backwards in time.", ChatFormatting.LIGHT_PURPLE),
     TIME_PREDICTION("Time Prediction", ChatFormatting.AQUA, "Reveals planned movement, future silhouettes, and complete projectile arcs.", ChatFormatting.GRAY),
     COMBAT_SLOW("Combat Slow Mo", ChatFormatting.BLUE, "Slows mobs and all projectiles; players and the world stay at normal speed.", ChatFormatting.AQUA),
-    SELF_ACCELERATION("Self Acceleration", ChatFormatting.LIGHT_PURPLE, "Speeds up only you; everything else stays at normal speed.", ChatFormatting.LIGHT_PURPLE);
+    SELF_ACCELERATION("Self Acceleration", ChatFormatting.LIGHT_PURPLE, "Speeds up only you; everything else stays at normal speed.", ChatFormatting.LIGHT_PURPLE),
+    SELF_REWIND("Self Rewind", ChatFormatting.DARK_PURPLE, "Recalls only you back in time without rewinding the world, other players, or (by default) your inventory.", ChatFormatting.LIGHT_PURPLE);
 
     private final String displayName;
     private final ChatFormatting titleColor;
@@ -63,6 +64,8 @@ public enum TimeMode {
             case SELF_ACCELERATION -> "Speeds up only you " + fastFactor()
                     + ": movement, falling, mining, eating and item use, attack recharge, healing, hunger, breath, burning, effects and cooldowns."
                     + " Everything else stays normal. Casual mode (watch settings) keeps harmful effects at normal speed.";
+            case SELF_REWIND -> "Recalls only you back to your past position, dimension, motion, health, hunger, XP, fire and effects."
+                    + " Blocks, mobs, other players and (by default) your inventory stay untouched.";
             default -> description;
         };
     }
@@ -76,7 +79,7 @@ public enum TimeMode {
     public String variantLabel() {
         return switch (this) {
             case COMBAT_SLOW -> "Combat";
-            case SELF_ACCELERATION -> "Self";
+            case SELF_ACCELERATION, SELF_REWIND -> "Self";
             default -> "World";
         };
     }
@@ -101,15 +104,17 @@ public enum TimeMode {
     }
 
     public TimeMode baseMode() {
-        return this == COMBAT_SLOW ? SLOW_MOTION : this == SELF_ACCELERATION ? FAST_FORWARD : this;
+        return this == COMBAT_SLOW ? SLOW_MOTION : this == SELF_ACCELERATION ? FAST_FORWARD : this == SELF_REWIND ? REWIND : this;
     }
-    public boolean hasVariant() { return baseMode() == SLOW_MOTION || baseMode() == FAST_FORWARD; }
+    public boolean hasVariant() { return baseMode() == SLOW_MOTION || baseMode() == FAST_FORWARD || baseMode() == REWIND; }
     public TimeMode alternate() {
         return switch(this) {
             case SLOW_MOTION -> COMBAT_SLOW;
             case COMBAT_SLOW -> SLOW_MOTION;
             case FAST_FORWARD -> SELF_ACCELERATION;
             case SELF_ACCELERATION -> FAST_FORWARD;
+            case REWIND -> SELF_REWIND;
+            case SELF_REWIND -> REWIND;
             default -> this;
         };
     }

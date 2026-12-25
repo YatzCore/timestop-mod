@@ -36,6 +36,7 @@ public final class PedestalManager {
             if (pedestal.isRemoved() || !level.hasChunkAt(pedestal.getBlockPos()) || level.getBlockEntity(pedestal.getBlockPos()) != pedestal) { untrack(pedestal); continue; }
             if (!pedestal.isPowered()) pedestal.setDisarmed(false);
             if (!hasOperatingPower(pedestal) || !pedestal.accepts(pedestal.getWatch()) || pedestal.getOwner() == null
+                    || !TimeStopSavedData.get().canPlayerUse(pedestal.getOwner())
                     || TimeStopManager.isGlobalTimeStopActive() || LocalRewind.contains(level.dimension(), pedestal.getBlockPos())
                     || TickRecorder.getInstance().getTimelineBuffer().isRewinding()) { stop(pedestal); continue; }
             Set<UUID> exempt = new HashSet<>(SyncManager.getResonators(pedestal.getOwner()));

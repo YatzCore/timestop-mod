@@ -147,7 +147,7 @@ public class TickRecorder {
                 }
             }
             for (var player : level.players()) {
-                if (player.isAlive() && !LocalRewind.contains(player)) {
+                if (player.isAlive() && !LocalRewind.contains(player) && !SelfRewind.isActive(player.getUUID())) {
                     SharedInventory cached = lastPlayerInventories.get(player.getUUID());
                     PlayerDelta pDelta = PlayerDelta.fromPlayer(player, cached);
                     if (pDelta.sharedInventory() != null) {

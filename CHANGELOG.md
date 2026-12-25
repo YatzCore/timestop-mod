@@ -1,3 +1,16 @@
+# 1.8.6 — Self Rewind, Watch Tiers, Owner Lock & Justify API Mixin Fix
+
+- **Justify Lasers / Justify API compatibility:** Replaced `@Redirect` in `LivingEntityRendererMixin` with `CrystalRedBuffer` (`@ModifyVariable`/`@Inject`), resolving render mixin conflicts with no new dependencies.
+- **Self Rewind (`SELF_REWIND`):** New **Self** variant on the Rewind card (and `/timestop rewind self [seconds] [withInventory]`). Rewinds only you (position, dimension, motion, health, hunger, XP, fire, effects) without touching blocks, mobs, other players, or shared timeline history. Keeps your current inventory by default (optional toggle to include it). Supports both **Burst** and **Continuous** rewind modes.
+- **Per-watch rewind duration:** Set rewind length (`1s` to server buffer max) right inside the watch menu or with `/timestop rewind duration <seconds>`.
+- **Owner allowlist lock:** `/timestop owner set|add|remove|clear|status` restricts watch usage, mode edits, and pedestals to selected player(s). Empty = open to all.
+- **Mute rewind messages:** New **Rewind status messages** toggle (Settings → Visuals & FX) hides rewind start/progress/complete messages on your screen (errors still show). `/timestop rewind` no longer broadcasts success to other OPs.
+- **In-game Watch Tiers tab & Unlock All Modes:** New **Watch Tiers** tab in Settings (OP/singleplayer) to edit duration, radius, and cooldown per tier and toggle **Unlock all modes on all watches** (still respects server rewind policy). Also via `/timestop watch <tier> duration|radius|cooldown <value>` and `/timestop unlockmodes [on|off]`.
+- **UI polish:** Compacted Settings (`294px`) and Diamond Watch (`280px`) so all menus fit cleanly at `1600×900` GUI scale 3; fixed `Watch Tiers` subtitle spacing; renamed Creative Watch's World Rewind toggle to `[You: Rewind]` / `[You: Stay]` / `[No Exempt]` (hidden on Self Rewind so `Self` isn't duplicated).
+- **Continuous rewind polish:** Removed the black screen fade-in on Continuous Self Rewind (Burst mode still fades as before).
+- **Ordinal stability:** Appended `SELF_REWIND` at the end of `TimeMode` so existing mode ordinals and saved watches remain compatible.
+- **Multiplayer:** Network protocol changed (Forge `21`, four new packets). Server and clients must both use `1.8.6`.
+
 # 1.8.5 — Turn projectile catching off
 
 - New **Catch projectiles** setting (H → Visuals & FX, also reachable from the watch's settings screen): turn it OFF and you never catch projectiles. It switches off right-click snatching, the Rune of Snatching's auto-collect and the Orbital rune's auto-catch. Other runes (Deflection, Phasing, Kinetic Barrier, ...) are unaffected. Per-player, saved in your client config; default ON, so nothing changes unless you turn it off.
