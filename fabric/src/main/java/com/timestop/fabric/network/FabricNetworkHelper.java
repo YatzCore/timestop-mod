@@ -69,6 +69,8 @@ public class FabricNetworkHelper implements INetworkHelper {
         registerServer(SetWatchRadiusPacket.ID, SetWatchRadiusPacket::new);
         registerServer(ToggleMatrixRunePacket.ID, ToggleMatrixRunePacket::new);
         registerServer(SetRewindExemptPacket.ID, SetRewindExemptPacket::new);
+        registerServer(SetRewindSettingsPacket.ID, SetRewindSettingsPacket::new);
+        registerServer(UpdateWatchConfigPacket.ID, UpdateWatchConfigPacket::new);
         registerServer(KineticPalmActionPacket.ID, KineticPalmActionPacket::new);
         registerServer(FlipCoinPacket.ID, FlipCoinPacket::new);
         registerServer(ToggleProjectileFlowPacket.ID, ToggleProjectileFlowPacket::new);
@@ -98,6 +100,8 @@ public class FabricNetworkHelper implements INetworkHelper {
         registerClient(KineticCaptureSyncPacket.ID, KineticCaptureSyncPacket::new);
         registerClient(DeadEyeGunFeedbackPacket.ID, DeadEyeGunFeedbackPacket::new);
         registerClient(SyncSpeedConfigPacket.ID, SyncSpeedConfigPacket::new);
+        registerClient(SyncWatchConfigPacket.ID, SyncWatchConfigPacket::new);
+        registerClient(RewindFeedbackPacket.ID, RewindFeedbackPacket::new);
         registerClient(PredictionSnapshotPacket.ID, PredictionSnapshotPacket::new);
         registerClient(ProjectileOwnerSyncPacket.ID, ProjectileOwnerSyncPacket::new);
         registerClient(RewindBlocksPacket.ID, RewindBlocksPacket::new);

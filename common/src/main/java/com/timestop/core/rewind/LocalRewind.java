@@ -144,12 +144,12 @@ public final class LocalRewind {
                 RewindExecutor.applyPlan(server,plan,com.timestop.config.TimeStopConfig.COMMON.rollbackPlayerInventory.get());
                 TickRecorder.getInstance().getTimelineBuffer().consumeFrames(frames,plan);
                 if(job.frames.isEmpty()) {
-                    owner.displayClientMessage(net.minecraft.network.chat.Component.literal("§e[TimeStop] Rewind complete: all recorded history restored."), true);
+                    ModMessages.sendToPlayer(new RewindFeedbackPacket("§e[TimeStop] Rewind complete: all recorded history restored.", true), owner);
                     stop(job, "recorded history completed");
                 }
                 else if(job.frames.size()%20==0) {
-                    owner.displayClientMessage(net.minecraft.network.chat.Component.literal(String.format(java.util.Locale.ROOT,
-                            "Rewind: %.1fs remaining", job.frames.size()/20.0)),true);
+                    ModMessages.sendToPlayer(new RewindFeedbackPacket(String.format(java.util.Locale.ROOT,
+                            "Rewind: %.1fs remaining", job.frames.size()/20.0), true), owner);
                     sync(job,null);
                 }
                 else if(job.frames.size()%4==0) sync(job,null);

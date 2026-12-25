@@ -114,4 +114,20 @@ public class ParityTests {
     public static void localFieldDoesNotFollowTheOwnerAcrossDimensions(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().localFieldDoesNotFollowTheOwnerAcrossDimensions(h);}
     @GameTest(template="parity_empty",batch="timestop.edge_cases")
     public static void remoteServerSpeedsNeverReachTheLocalConfigFile(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().remoteServerSpeedsNeverReachTheLocalConfigFile(h);}
+    @GameTest(template="parity_empty",batch="timestop.edge_cases")
+    public static void selfRewindRestoresPlayerWithoutTouchingWorldOrInventory(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().selfRewindRestoresPlayerWithoutTouchingWorldOrInventory(h);}
+    @GameTest(template="parity_empty",batch="timestop.edge_cases")
+    public static void selfRewindWithInventoryOption(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().selfRewindWithInventoryOption(h);}
+    @GameTest(template="parity_empty",batch="timestop.edge_cases")
+    public static void perWatchRewindDurationClampsToServerBuffer(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().perWatchRewindDurationClampsToServerBuffer(h);}
+    @GameTest(template="parity_empty",batch="timestop.edge_cases")
+    public static void ownerAllowlistBlocksUnauthorizedPlayers(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().ownerAllowlistBlocksUnauthorizedPlayers(h);}
+    @GameTest(template="parity_empty",batch="timestop.edge_cases")
+    public static void unlockAllModesUnlocksCopperTimeStopAndRespectsRewindToggle(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().unlockAllModesUnlocksCopperTimeStopAndRespectsRewindToggle(h);}
+    @GameTest(template="parity_empty",batch="timestop.edge_cases")
+    public static void remoteWatchConfigNeverLeaksToLocalFile(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().remoteWatchConfigNeverLeaksToLocalFile(h);}
+    @GameTest(template="parity_empty",batch="timestop.edge_cases")
+    public static void syncWatchConfigPacketRoundTrip(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().syncWatchConfigPacketRoundTrip(h);}
+    @GameTest(template="parity_empty",batch="timestop.edge_cases")
+    public static void selfRewindContinuousPlaysBackPlayerSmoothlyWithoutTouchingWorld(GameTestHelper h) {new com.timestop.parity.test.EdgeCaseTests().selfRewindContinuousPlaysBackPlayerSmoothlyWithoutTouchingWorld(h);}
 }

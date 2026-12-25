@@ -48,6 +48,7 @@ public class TimeStopMod {
                 TimeStopManager.getInitiatorUuid(), TimeStopManager.getCurrentMode(),
                 TimeStopManager.getExemptPlayers()), serverPlayer);
         ModMessages.sendToPlayer(com.timestop.network.SyncSpeedConfigPacket.current(), serverPlayer);
+        ModMessages.sendToPlayer(com.timestop.network.SyncWatchConfigPacket.current(), serverPlayer);
     }
 
     public static void onPlayerLoggedOut(ServerPlayer serverPlayer) {

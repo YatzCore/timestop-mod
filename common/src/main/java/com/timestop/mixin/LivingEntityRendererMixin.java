@@ -1,6 +1,7 @@
 package com.timestop.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.timestop.client.renderer.CrystalRedBuffer;
 import com.timestop.config.TimeStopConfig;
 import com.timestop.core.ClientTimeStopManager;
 import com.timestop.core.TimeMode;
@@ -16,17 +17,20 @@ import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.monster.Enemy;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin<T extends LivingEntity, M extends EntityModel<T>> {
@@ -43,12 +47,27 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, M extend
     @Inject(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At("RETURN"))
     private void timestop$endHead(T entity, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffer, int light,
                                  org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (!timestop$crystalBufferStack.isEmpty()) {
+            timestop$crystalBufferStack.remove(timestop$crystalBufferStack.size() - 1);
+        }
         com.timestop.client.DeadEyeHeadGeometry.end();
         pose.popPose();
     }
 
     @Shadow
     protected M model;
+
+    @Unique
+    private final List<CrystalRedBuffer> timestop$crystalBufferStack = new ArrayList<>();
+
+    @Unique
+    private static boolean timestop$isPreservedLayer(RenderLayer<?, ?> layer) {
+        return layer instanceof ItemInHandLayer
+                || layer instanceof EyesLayer
+                || layer instanceof CustomHeadLayer
+                || layer instanceof ElytraLayer
+                || layer instanceof HumanoidArmorLayer;
+    }
 
     private static final ResourceLocation CRYSTAL_RED_TEXTURE = ResourceLocation.fromNamespaceAndPath("timestop", "textures/entity/superhot_crystal_red.png");
 
@@ -124,28 +143,49 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, M extend
         return packedLight;
     }
 
-    @Redirect(
+    // Wrap MultiBufferSource instead of @Redirecting RenderLayer.render so other mods (e.g. Justify API)
+    // that redirect or wrap RenderLayer.render remain compatible.
+    @ModifyVariable(
             method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/layers/RenderLayer;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/Entity;FFFFFF)V")
+            at = @At("HEAD"),
+            argsOnly = true,
+            ordinal = 0
     )
-    @SuppressWarnings("unchecked")
-    private void conditionallyRenderLayer(RenderLayer<T, M> layer, PoseStack poseStack, MultiBufferSource buffer, int packedLight, Entity entity, float limbSwing, float limbSwingAmount, float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
-        if (entity instanceof LivingEntity living && shouldEntityBeCrystalRed(living)) {
-            // Preserve weapons, bows, shields, custom heads, wings, eyes, and worn armor cleanly without red blob corruption!
-            if (layer instanceof ItemInHandLayer
-                    || layer instanceof EyesLayer
-                    || layer instanceof CustomHeadLayer
-                    || layer instanceof ElytraLayer
-                    || layer instanceof HumanoidArmorLayer) {
-                layer.render(poseStack, buffer, packedLight, (T) entity, limbSwing, limbSwingAmount, partialTicks, ageInTicks, netHeadYaw, headPitch);
-                return;
-            }
-
-            // Wrap mob body features (wool, clothing) in crystal red
-            MultiBufferSource crystalBuffer = renderType -> buffer.getBuffer(RenderType.entityCutoutNoCull(CRYSTAL_RED_TEXTURE));
-            layer.render(poseStack, crystalBuffer, 15728880, (T) entity, limbSwing, limbSwingAmount, partialTicks, ageInTicks, netHeadYaw, headPitch);
-            return;
+    private MultiBufferSource timestop$wrapCrystalBuffer(MultiBufferSource buffer, LivingEntity entity) {
+        if (shouldEntityBeCrystalRed(entity)) {
+            CrystalRedBuffer wrapped = new CrystalRedBuffer(buffer, CRYSTAL_RED_TEXTURE);
+            timestop$crystalBufferStack.add(wrapped);
+            return wrapped;
         }
-        layer.render(poseStack, buffer, packedLight, (T) entity, limbSwing, limbSwingAmount, partialTicks, ageInTicks, netHeadYaw, headPitch);
+        timestop$crystalBufferStack.add(null);
+        return buffer;
+    }
+
+    @ModifyVariable(
+            method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            at = @At("STORE"),
+            ordinal = 0
+    )
+    private RenderLayer<T, M> timestop$selectLayerBuffer(RenderLayer<T, M> layer) {
+        if (!timestop$crystalBufferStack.isEmpty()) {
+            CrystalRedBuffer active = timestop$crystalBufferStack.get(timestop$crystalBufferStack.size() - 1);
+            if (active != null) {
+                active.wrap = !timestop$isPreservedLayer(layer);
+            }
+        }
+        return layer;
+    }
+
+    @Inject(
+            method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;render(Lnet/minecraft/world/entity/Entity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V")
+    )
+    private void timestop$resetCrystalBuffer(CallbackInfo ci) {
+        if (!timestop$crystalBufferStack.isEmpty()) {
+            CrystalRedBuffer active = timestop$crystalBufferStack.get(timestop$crystalBufferStack.size() - 1);
+            if (active != null) {
+                active.wrap = false;
+            }
+        }
     }
 }

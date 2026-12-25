@@ -1,5 +1,6 @@
 package com.timestop.client.gui;
 
+import com.timestop.config.TimeStopConfig;
 import com.timestop.core.TimeMode;
 import com.timestop.item.AbstractWatchItem;
 import com.timestop.item.WatchTier;
@@ -9,6 +10,7 @@ import com.timestop.item.ModItems;
 import com.timestop.network.ModMessages;
 import com.timestop.network.SelectTimeModePacket;
 import com.timestop.network.SetRewindExemptPacket;
+import com.timestop.network.SetRewindSettingsPacket;
 import com.timestop.network.SocketSpecificRunePacket;
 import com.timestop.network.ToggleMatrixRunePacket;
 import net.minecraft.ChatFormatting;
@@ -71,6 +73,7 @@ public class TimeModeSelectionScreen extends Screen {
 
     private final List<InventoryRuneEntry> availableRunes = new ArrayList<>();
     private int trayScrollOffset = 0;
+    private boolean draggingRewindSlider = false;
 
     // Visual theme palette per watch tier
     private record TierTheme(int bg, int border, int header, int accent, int cardBg, int cardHover, int cardActive, int cardBorder) {}
@@ -164,18 +167,38 @@ public class TimeModeSelectionScreen extends Screen {
         return new ArrayList<>(this.currentTier.getUnlockedModes());
     }
 
+    private boolean isCompactCopper() {
+        return this.currentTier == WatchTier.COPPER && getDisplayModes().size() <= 2;
+    }
+
+    private boolean showRewindControls() {
+        return this.currentMode.baseMode() == TimeMode.REWIND;
+    }
+
+    private int getRewindPanelHeight() {
+        if (!showRewindControls()) return 0;
+        return this.currentMode == TimeMode.SELF_REWIND ? 42 : 24;
+    }
+
     private int getModalWidth() {
-        return this.currentTier == WatchTier.COPPER ? 250 : 330;
+        return isCompactCopper() ? 250 : 330;
     }
 
     private int getModalHeight() {
-        if (this.currentTier == WatchTier.COPPER) {
-            return 140; // Compact 2-card layout without rune tray
+        if (isCompactCopper()) {
+            return 140 + getRewindPanelHeight(); // Compact 2-card layout without rune tray
         }
         int modeCount = getDisplayModes().size();
         int rows = Math.max(1, (modeCount + 1) / 2);
-        if (this.currentTier == WatchTier.CREATIVE) return 141 + rows * 34;
-        return 224 + (rows - 2) * 37;
+        int baseHeight;
+        if (this.currentTier == WatchTier.CREATIVE) {
+            baseHeight = 141 + rows * 34;
+        } else if (this.currentTier.hasRuneSocket()) {
+            baseHeight = 86 + rows * 34 + 16;
+        } else {
+            baseHeight = 32 + rows * 34 + 18;
+        }
+        return baseHeight + getRewindPanelHeight();
     }
 
     @Override
@@ -449,7 +472,7 @@ public class TimeModeSelectionScreen extends Screen {
         TimeMode hoveredMode = null;
         Component hoveredChipTooltip = null;
 
-        if (this.currentTier == WatchTier.COPPER) {
+        if (isCompactCopper()) {
             int cardW = modalWidth - 24;
             int cardH = 32;
             int gapY = 8;
@@ -463,6 +486,7 @@ public class TimeModeSelectionScreen extends Screen {
                 renderModeCard(guiGraphics, theme, modalX + 12, cy, cardW, cardH, mode, i + 1, isSelected, isHovered);
                 if (isHovered) hoveredMode = mode;
             }
+            currentY += displayModes.size() * (cardH + gapY) - gapY;
         } else {
             int cardW = (modalWidth - 32) / 2;
             int cardH = 28;
@@ -482,14 +506,14 @@ public class TimeModeSelectionScreen extends Screen {
 
                 renderModeCard(guiGraphics, theme, cx, cy, cardW, cardH, mode, i + 1, isSelected, isHovered);
 
-                if (this.currentTier == WatchTier.CREATIVE && mode == TimeMode.REWIND) {
+                if (this.currentTier == WatchTier.CREATIVE && mode == TimeMode.REWIND && cardVariant(mode) == TimeMode.REWIND) {
                     boolean exemptAllowed = com.timestop.core.TimeStopManager.isRewindExemptAllowed();
                     boolean exempt = AbstractWatchItem.isRewindInitiatorExempt(this.watchStack);
-                    String chipText = !exemptAllowed ? "[Self: LOCKED]" : (exempt ? "[Self: OFF]" : "[Self: ON]");
+                    String chipText = rewindExemptChipText(exemptAllowed, exempt);
                     int chipW = this.font.width(chipText) + 8;
-                    int chipH = 14;
-                    int chipX = isSelected ? (cx + cardW - chipW - 16) : (cx + cardW - chipW - 6);
-                    int chipY = cy + (cardH - chipH) / 2;
+                    int chipH = 11;
+                    int chipX = cx + cardW - chipW - 4;
+                    int chipY = cy + 3;
 
                     boolean isChipHovered = mouseX >= chipX && mouseX <= chipX + chipW && mouseY >= chipY && mouseY <= chipY + chipH;
                     int chipBg = isChipHovered ? 0x88252D3D : 0x55171B24;
@@ -498,30 +522,37 @@ public class TimeModeSelectionScreen extends Screen {
 
                     guiGraphics.fill(chipX, chipY, chipX + chipW, chipY + chipH, chipBg);
                     guiGraphics.renderOutline(chipX, chipY, chipW, chipH, chipBorder);
-                    guiGraphics.drawString(this.font, chipText, chipX + 4, chipY + 3, textColor, false);
+                    guiGraphics.drawString(this.font, chipText, chipX + 4, chipY + 2, textColor, false);
 
                     if (isChipHovered) {
                         if (!exemptAllowed) {
-                            hoveredChipTooltip = Component.literal("Rewind Self: DISABLED BY SERVER").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
-                                    .append(Component.literal("\nServer admin policy disabled initiator exemption.")
+                            hoveredChipTooltip = Component.literal("World Rewind — You: LOCKED").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)
+                                    .append(Component.literal("\nServer policy disabled staying exempt during World Rewind.")
                                             .append("\nUse §f/timestop rewind allowexempt true§7 to enable.")
                                             .withStyle(ChatFormatting.GRAY));
                         } else {
-                            hoveredChipTooltip = Component.literal("Rewind Self: ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
+                            hoveredChipTooltip = Component.literal("World Rewind — You: ").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
                                     .append(exempt
-                                            ? Component.literal("OFF (Exempt)").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)
-                                            : Component.literal("ON (Included)").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD))
+                                            ? Component.literal("STAY (Exempt)").withStyle(ChatFormatting.YELLOW, ChatFormatting.BOLD)
+                                            : Component.literal("REWIND (Included)").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD))
                                     .append(Component.literal(exempt
-                                            ? "\nWorld and entities rewind backward in time, but you retain your position, inventory, and health."
-                                            : "\nYou rewind backward in time along with the rest of the world.")
+                                            ? "\nOnly the world and other entities rewind; you keep your position, inventory, and health."
+                                            : "\nYou rewind backward along with the rest of the world.")
                                             .withStyle(ChatFormatting.GRAY))
-                                    .append(Component.literal("\nClick to switch to: " + (exempt ? "ON (Included)" : "OFF (Exempt)")).withStyle(ChatFormatting.DARK_AQUA));
+                                    .append(Component.literal("\nClick to switch to: " + (exempt ? "REWIND (Included)" : "STAY (Exempt)")).withStyle(ChatFormatting.DARK_AQUA));
                         }
                     }
                 }
 
                 if (isHovered && hoveredChipTooltip == null) hoveredMode = mode;
             }
+            int rows = Math.max(1, (displayModes.size() + 1) / 2);
+            currentY += rows * (cardH + gapY) - gapY;
+        }
+
+        // 4b. Inline Rewind Controls (duration slider + Self Rewind inventory toggle)
+        if (showRewindControls()) {
+            hoveredChipTooltip = renderRewindControls(guiGraphics, theme, modalX, modalWidth, currentY + 4, mouseX, mouseY, hoveredChipTooltip);
         }
 
         // 5. Minimalist Footer
@@ -595,17 +626,104 @@ public class TimeModeSelectionScreen extends Screen {
         }
     }
 
+    private Component renderRewindControls(GuiGraphics guiGraphics, TierTheme theme, int modalX, int modalWidth,
+                                           int topY, int mouseX, int mouseY, Component existingTip) {
+        guiGraphics.fill(modalX + 12, topY, modalX + modalWidth - 12, topY + 1, 0x22FFFFFF);
+
+        int maxSec = Math.max(1, TimeStopConfig.rewindDurationSeconds());
+        int currentSec = Math.max(1, Math.min(maxSec, AbstractWatchItem.getRewindSeconds(this.watchStack)));
+        int rowY = topY + 5;
+        String label = "Rewind: " + currentSec + "s";
+        guiGraphics.drawString(this.font, label, modalX + 14, rowY + 3, 0xFFE2E8F0, false);
+
+        int trackX = modalX + 94;
+        int trackW = modalWidth - 108;
+        int trackH = 10;
+        int trackY = rowY + 2;
+        guiGraphics.fill(trackX, trackY, trackX + trackW, trackY + trackH, 0xFF1E293B);
+        guiGraphics.renderOutline(trackX, trackY, trackW, trackH, 0xFF475569);
+
+        double frac = maxSec <= 1 ? 1.0 : (currentSec - 1) / (double) (maxSec - 1);
+        int fillW = Math.max(0, Math.min(trackW, (int) Math.round(trackW * frac)));
+        guiGraphics.fill(trackX, trackY, trackX + fillW, trackY + trackH, theme.accent);
+        guiGraphics.fill(trackX + fillW - 2, trackY - 2, trackX + fillW + 2, trackY + trackH + 2, 0xFFFFFFFF);
+
+        if (existingTip == null && mouseX >= trackX - 2 && mouseX <= trackX + trackW + 2 && mouseY >= trackY - 2 && mouseY <= trackY + trackH + 2) {
+            existingTip = Component.literal("Per-watch rewind duration (1s - " + maxSec + "s)");
+        }
+
+        if (this.currentMode == TimeMode.SELF_REWIND) {
+            int invY = rowY + 18;
+            boolean includeInv = AbstractWatchItem.isSelfRewindInventory(this.watchStack);
+            guiGraphics.drawString(this.font, "Include Inventory", modalX + 14, invY + 3, 0xFFE2E8F0, false);
+
+            int btnW = 54;
+            int btnH = 13;
+            int btnX = modalX + modalWidth - 14 - btnW;
+            boolean hover = mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= invY && mouseY <= invY + btnH;
+            int bg = includeInv ? (hover ? 0xFF15803D : 0xFF16A34A) : (hover ? 0xFF334155 : 0xFF1E293B);
+            int border = hover ? 0xFFFFFFFF : (includeInv ? 0xFF4ADE80 : 0xFF64748B);
+            guiGraphics.fill(btnX, invY, btnX + btnW, invY + btnH, bg);
+            guiGraphics.renderOutline(btnX, invY, btnW, btnH, border);
+            String text = includeInv ? "ON" : "OFF";
+            guiGraphics.drawString(this.font, text, btnX + (btnW - this.font.width(text)) / 2, invY + 3, 0xFFFFFFFF, false);
+
+            if (existingTip == null && hover) {
+                existingTip = Component.literal(includeInv
+                        ? "Self Rewind will also restore your past inventory."
+                        : "Self Rewind keeps your current inventory (default).");
+            }
+        }
+        return existingTip;
+    }
+
+    private int rewindPanelTopY() {
+        int my = (this.height - getModalHeight()) / 2;
+        int top = my + (this.currentTier == WatchTier.CREATIVE ? 123 : this.currentTier.hasRuneSocket() ? 86 : 32);
+        List<TimeMode> displayModes = getDisplayModes();
+        if (isCompactCopper()) {
+            return top + displayModes.size() * 40 - 8 + 4;
+        }
+        int rows = Math.max(1, (displayModes.size() + 1) / 2);
+        return top + rows * 34 - 6 + 4;
+    }
+
+    private void updateRewindDurationFromMouse(double mouseX, int trackX, int trackW) {
+        int maxSec = Math.max(1, TimeStopConfig.rewindDurationSeconds());
+        double frac = Math.max(0.0, Math.min(1.0, (mouseX - trackX) / (double) trackW));
+        int seconds = maxSec <= 1 ? 1 : (int) Math.round(1 + frac * (maxSec - 1));
+        seconds = Math.max(1, Math.min(maxSec, seconds));
+        applyRewindSettings(seconds, AbstractWatchItem.isSelfRewindInventory(this.watchStack));
+    }
+
+    private void applyRewindSettings(int seconds, boolean includeInventory) {
+        Player player = Minecraft.getInstance().player;
+        if (player != null) {
+            ItemStack resolved = this.target.resolve(player);
+            AbstractWatchItem.setRewindSeconds(resolved, seconds);
+            AbstractWatchItem.setSelfRewindInventory(resolved, includeInventory);
+            if (resolved != this.watchStack) {
+                AbstractWatchItem.setRewindSeconds(this.watchStack, seconds);
+                AbstractWatchItem.setSelfRewindInventory(this.watchStack, includeInventory);
+            }
+        }
+        ModMessages.sendToServer(new SetRewindSettingsPacket(this.target, seconds, includeInventory));
+    }
+
     private String getStatBadge() {
-        return switch (this.currentTier) {
-            case COPPER -> "6s • 25s CD";
-            case GILDED -> "10s • 18s CD";
-            case DIAMOND -> "14s • 12s CD";
-            case NETHERITE -> "20s • 6s CD";
-            case CREATIVE -> "Infinite";
-        };
+        int durTicks = this.currentTier.getDurationTicks();
+        int cdTicks = this.currentTier.getCooldownTicks();
+        if (durTicks <= 0) {
+            return cdTicks <= 0 ? "Infinite" : ("Infinite • " + (cdTicks / 20) + "s CD");
+        }
+        return (durTicks / 20) + "s • " + (cdTicks / 20) + "s CD";
     }
 
     /** The variant a card currently shows: the active one if selected, otherwise the watch's remembered choice. */
+    private static String rewindExemptChipText(boolean exemptAllowed, boolean exempt) {
+        return !exemptAllowed ? "[No Exempt]" : (exempt ? "[You: Stay]" : "[You: Rewind]");
+    }
+
     private TimeMode cardVariant(TimeMode card) {
         if (!card.hasVariant()) return card;
         return card == this.currentMode.baseMode() ? this.currentMode : AbstractWatchItem.getPreferredVariant(this.watchStack, card);
@@ -619,7 +737,7 @@ public class TimeModeSelectionScreen extends Screen {
     private int[] cardRect(int i) {
         int mw = getModalWidth(), mx = (width - mw) / 2, my = (height - getModalHeight()) / 2;
         int top = my + (currentTier == WatchTier.CREATIVE ? 123 : currentTier.hasRuneSocket() ? 86 : 32);
-        if (currentTier == WatchTier.COPPER) return new int[]{mx + 12, top + i * 40, mw - 24, 32};
+        if (isCompactCopper()) return new int[]{mx + 12, top + i * 40, mw - 24, 32};
         int cw = (mw - 32) / 2;
         return new int[]{mx + 12 + i % 2 * (cw + 8), top + i / 2 * 34, cw, 28};
     }
@@ -854,7 +972,7 @@ public class TimeModeSelectionScreen extends Screen {
             // 3. Check Mode Cards Click
             List<TimeMode> displayModes = getDisplayModes();
 
-            if (this.currentTier == WatchTier.COPPER) {
+            if (isCompactCopper()) {
                 int cardW = modalWidth - 24;
                 int cardH = 32;
                 int gapY = 8;
@@ -879,15 +997,14 @@ public class TimeModeSelectionScreen extends Screen {
                     int cy = currentY + row * (cardH + gapY);
                     TimeMode mode = displayModes.get(i);
 
-                    if (this.currentTier == WatchTier.CREATIVE && mode == TimeMode.REWIND) {
-                        boolean isSelected = (mode == this.currentMode.baseMode());
+                    if (this.currentTier == WatchTier.CREATIVE && mode == TimeMode.REWIND && cardVariant(mode) == TimeMode.REWIND) {
                         boolean exemptAllowed = com.timestop.core.TimeStopManager.isRewindExemptAllowed();
                         boolean exempt = AbstractWatchItem.isRewindInitiatorExempt(this.watchStack);
-                        String chipText = !exemptAllowed ? "[Self: LOCKED]" : (exempt ? "[Self: OFF]" : "[Self: ON]");
+                        String chipText = rewindExemptChipText(exemptAllowed, exempt);
                         int chipW = this.font.width(chipText) + 8;
-                        int chipH = 14;
-                        int chipX = isSelected ? (cx + cardW - chipW - 16) : (cx + cardW - chipW - 6);
-                        int chipY = cy + (cardH - chipH) / 2;
+                        int chipH = 11;
+                        int chipX = cx + cardW - chipW - 4;
+                        int chipY = cy + 3;
 
                         if (mouseX >= chipX && mouseX <= chipX + chipW && mouseY >= chipY && mouseY <= chipY + chipH) {
                             if (exemptAllowed) {
@@ -908,6 +1025,33 @@ public class TimeModeSelectionScreen extends Screen {
 
                     if (mouseX >= cx && mouseX <= cx + cardW && mouseY >= cy && mouseY <= cy + cardH) {
                         selectMode(cardVariant(displayModes.get(i)));
+                        return true;
+                    }
+                }
+            }
+
+            // 4. Inline Rewind Controls Click
+            if (showRewindControls()) {
+                int topY = rewindPanelTopY();
+                int rowY = topY + 5;
+                int trackX = modalX + 94;
+                int trackW = modalWidth - 108;
+                int trackY = rowY + 2;
+                if (mouseX >= trackX - 4 && mouseX <= trackX + trackW + 4 && mouseY >= trackY - 2 && mouseY <= trackY + 12) {
+                    this.draggingRewindSlider = true;
+                    updateRewindDurationFromMouse(mouseX, trackX, trackW);
+                    return true;
+                }
+                if (this.currentMode == TimeMode.SELF_REWIND) {
+                    int invY = rowY + 18;
+                    int btnW = 54;
+                    int btnH = 13;
+                    int btnX = modalX + modalWidth - 14 - btnW;
+                    if (mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= invY && mouseY <= invY + btnH) {
+                        boolean next = !AbstractWatchItem.isSelfRewindInventory(this.watchStack);
+                        int sec = Math.max(1, Math.min(Math.max(1, TimeStopConfig.rewindDurationSeconds()), AbstractWatchItem.getRewindSeconds(this.watchStack)));
+                        applyRewindSettings(sec, next);
+                        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.2F));
                         return true;
                     }
                 }
@@ -1006,6 +1150,26 @@ public class TimeModeSelectionScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {}
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (this.draggingRewindSlider && showRewindControls()) {
+            int modalWidth = getModalWidth();
+            int modalX = (this.width - modalWidth) / 2;
+            updateRewindDurationFromMouse(mouseX, modalX + 94, modalWidth - 108);
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0 && this.draggingRewindSlider) {
+            this.draggingRewindSlider = false;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
 
     @Override
     public boolean isPauseScreen() {

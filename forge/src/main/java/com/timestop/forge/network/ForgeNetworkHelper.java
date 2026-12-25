@@ -16,7 +16,7 @@ import net.minecraftforge.network.SimpleChannel;
 import java.util.function.Function;
 
 public class ForgeNetworkHelper implements INetworkHelper {
-    private static final int PROTOCOL_VERSION = 7;
+    private static final int PROTOCOL_VERSION = 8;
     public static final SimpleChannel INSTANCE = ChannelBuilder.named(ResourceLocation.fromNamespaceAndPath(TimeStopMod.MOD_ID, "main"))
             .networkProtocolVersion(PROTOCOL_VERSION)
             .acceptedVersions(Channel.VersionTest.exact(PROTOCOL_VERSION))
@@ -43,6 +43,8 @@ public class ForgeNetworkHelper implements INetworkHelper {
         registerServer(SetWatchRadiusPacket.class, SetWatchRadiusPacket::new);
         registerServer(ToggleMatrixRunePacket.class, ToggleMatrixRunePacket::new);
         registerServer(SetRewindExemptPacket.class, SetRewindExemptPacket::new);
+        registerServer(SetRewindSettingsPacket.class, SetRewindSettingsPacket::new);
+        registerServer(UpdateWatchConfigPacket.class, UpdateWatchConfigPacket::new);
         registerServer(KineticPalmActionPacket.class, KineticPalmActionPacket::new);
         registerServer(FlipCoinPacket.class, FlipCoinPacket::new);
         registerServer(ToggleProjectileFlowPacket.class, ToggleProjectileFlowPacket::new);
@@ -54,6 +56,8 @@ public class ForgeNetworkHelper implements INetworkHelper {
         // Clientbound packets
         registerClient(TimeStopSyncPacket.class, TimeStopSyncPacket::new);
         registerClient(SyncSpeedConfigPacket.class, SyncSpeedConfigPacket::new);
+        registerClient(SyncWatchConfigPacket.class, SyncWatchConfigPacket::new);
+        registerClient(RewindFeedbackPacket.class, RewindFeedbackPacket::new);
         registerClient(PredictionSnapshotPacket.class, PredictionSnapshotPacket::new);
         registerClient(ProjectileOwnerSyncPacket.class, ProjectileOwnerSyncPacket::new);
         registerClient(SyncOrbitCountPacket.class, SyncOrbitCountPacket::new);

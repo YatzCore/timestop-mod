@@ -149,7 +149,40 @@ public class TimeStopCommand {
                                 .then(Commands.argument("exempt", com.mojang.brigadier.arguments.BoolArgumentType.bool())
                                         .executes(ctx -> setPlayerRewindExempt(ctx.getSource(), com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx, "exempt")))))
                         .then(Commands.literal("status")
-                                .executes(ctx -> showRewindStatus(ctx.getSource()))))
+                                .executes(ctx -> showRewindStatus(ctx.getSource())))
+                        .then(Commands.literal("duration")
+                                .then(Commands.argument("seconds", IntegerArgumentType.integer(1, 60))
+                                        .executes(ctx -> setWatchRewindDuration(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "seconds")))))
+                        .then(Commands.literal("self")
+                                .executes(ctx -> executeSelfRewind(ctx.getSource(), -1, false))
+                                .then(Commands.argument("seconds", IntegerArgumentType.integer(1, 60))
+                                        .executes(ctx -> executeSelfRewind(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "seconds"), false))
+                                        .then(Commands.argument("withInventory", com.mojang.brigadier.arguments.BoolArgumentType.bool())
+                                                .executes(ctx -> executeSelfRewind(ctx.getSource(),
+                                                        IntegerArgumentType.getInteger(ctx, "seconds"),
+                                                        com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx, "withInventory")))))))
+                .then(Commands.literal("owner")
+                        .requires(source -> source.hasPermission(2))
+                        .executes(ctx -> showOwnerStatus(ctx.getSource()))
+                        .then(Commands.literal("status").executes(ctx -> showOwnerStatus(ctx.getSource())))
+                        .then(Commands.literal("clear").executes(ctx -> clearOwners(ctx.getSource())))
+                        .then(Commands.literal("set")
+                                .then(Commands.argument("player", EntityArgument.player())
+                                        .executes(ctx -> setOwner(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                        .then(Commands.literal("add")
+                                .then(Commands.argument("player", EntityArgument.player())
+                                        .executes(ctx -> addOwner(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                        .then(Commands.literal("remove")
+                                .then(Commands.argument("player", EntityArgument.player())
+                                        .executes(ctx -> removeOwner(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"))))))
+                .then(Commands.literal("unlockmodes")
+                        .requires(source -> source.hasPermission(2))
+                        .executes(ctx -> showUnlockModes(ctx.getSource()))
+                        .then(Commands.literal("on").executes(ctx -> setUnlockModes(ctx.getSource(), true)))
+                        .then(Commands.literal("off").executes(ctx -> setUnlockModes(ctx.getSource(), false)))
+                        .then(Commands.argument("enabled", com.mojang.brigadier.arguments.BoolArgumentType.bool())
+                                .executes(ctx -> setUnlockModes(ctx.getSource(), com.mojang.brigadier.arguments.BoolArgumentType.getBool(ctx, "enabled")))))
+                .then(buildWatchSubtree())
                 .then(Commands.literal("buffer")
                         .requires(source -> source.hasPermission(2))
                         .executes(ctx -> showRewindStatus(ctx.getSource()))
@@ -274,7 +307,7 @@ public class TimeStopCommand {
             }
             int playableTicks = Math.min(ticks, available);
             TimeStopManager.startContinuousRewind(source.getLevel(), source.getPlayer(), playableTicks);
-            source.sendSuccess(() -> Component.literal("Rewinding " + String.format(java.util.Locale.ROOT, "%.1f", playableTicks / 20.0) + "s of available history."), true);
+            source.sendSuccess(() -> Component.literal("Rewinding " + String.format(java.util.Locale.ROOT, "%.1f", playableTicks / 20.0) + "s of available history."), false);
             return 1;
         }
         ServerLevel level = source.getLevel();
@@ -511,13 +544,13 @@ public class TimeStopCommand {
             int requestedTicks = seconds * 20;
             int playableTicks = Math.min(requestedTicks, available);
             TimeStopManager.startContinuousRewind(source.getLevel(), source.getPlayer(), playableTicks);
-            source.sendSuccess(() -> Component.literal("Rewinding " + String.format(java.util.Locale.ROOT, "%.1f", playableTicks / 20.0) + "s of available history."), true);
+            source.sendSuccess(() -> Component.literal("Rewinding " + String.format(java.util.Locale.ROOT, "%.1f", playableTicks / 20.0) + "s of available history."), false);
             return 1;
         }
         ServerPlayer player = source.getPlayer();
         boolean rollbackInv = TimeStopConfig.COMMON.rollbackPlayerInventory.get();
         var result = com.timestop.core.rewind.RewindExecutor.execute(source.getServer(), seconds, player, rollbackInv, null);
-        source.sendSuccess(result::toComponent, true);
+        source.sendSuccess(result::toComponent, false);
         return result.success() ? 1 : 0;
     }
 
@@ -532,6 +565,7 @@ public class TimeStopCommand {
         buffer.resizeSeconds(30);
         TimeStopConfig.COMMON.rewindHistorySeconds.set(30);
         TimeStopConfig.save();
+        com.timestop.network.ModMessages.sendToClients(com.timestop.network.SyncWatchConfigPacket.current());
         source.sendSuccess(() -> Component.literal("§6[TimeStop] Rewind buffer reset to default (30s, 0 recorded frames retained)."), true);
         return 1;
     }
@@ -562,6 +596,7 @@ public class TimeStopCommand {
         buffer.resizeSeconds(seconds);
         TimeStopConfig.COMMON.rewindHistorySeconds.set(seconds);
         TimeStopConfig.save();
+        com.timestop.network.ModMessages.sendToClients(com.timestop.network.SyncWatchConfigPacket.current());
         source.sendSuccess(() -> Component.literal("Rewind buffer set to " + seconds + "s (" + buffer.getFrameCount()
                 + " recorded ticks retained); default rewind " + seconds + "s, memory budget " + buffer.getMaxMemoryBytes() / (1024 * 1024) + " MB. Longer history fills as you play."), true);
         return 1;
@@ -658,6 +693,138 @@ public class TimeStopCommand {
                 frames, buffer.getCapacity(), frames / 20.0, mb, buffer.getMaxMemoryBytes() / (1024 * 1024),
                 TimeStopConfig.rewindDurationSeconds(), buffer.getMemoryEvictedFrames(), mode, buffer.isRecording()
         )), false);
+        return 1;
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> buildWatchSubtree() {
+        var watch = Commands.literal("watch").requires(source -> source.hasPermission(2));
+        for (WatchTier tier : WatchTier.values()) {
+            String key = tier.name().toLowerCase(java.util.Locale.ROOT);
+            watch.then(Commands.literal(key)
+                    .then(Commands.literal("duration")
+                            .then(Commands.argument("seconds", IntegerArgumentType.integer(0, 3600))
+                                    .executes(ctx -> setWatchTierValue(ctx.getSource(), tier, "duration", IntegerArgumentType.getInteger(ctx, "seconds")))))
+                    .then(Commands.literal("radius")
+                            .then(Commands.argument("blocks", DoubleArgumentType.doubleArg(1.0, 512.0))
+                                    .executes(ctx -> setWatchTierValue(ctx.getSource(), tier, "radius", DoubleArgumentType.getDouble(ctx, "blocks")))))
+                    .then(Commands.literal("cooldown")
+                            .then(Commands.argument("seconds", IntegerArgumentType.integer(0, 3600))
+                                    .executes(ctx -> setWatchTierValue(ctx.getSource(), tier, "cooldown", IntegerArgumentType.getInteger(ctx, "seconds"))))));
+        }
+        return watch;
+    }
+
+    private static int setWatchTierValue(CommandSourceStack source, WatchTier tier, String field, double value) {
+        switch (field) {
+            case "duration" -> TimeStopConfig.setTierDuration(tier, (int) Math.round(value));
+            case "radius" -> TimeStopConfig.setTierRadius(tier, value);
+            case "cooldown" -> TimeStopConfig.setTierCooldown(tier, (int) Math.round(value));
+        }
+        TimeStopConfig.save();
+        com.timestop.network.ModMessages.sendToClients(com.timestop.network.SyncWatchConfigPacket.current());
+        source.sendSuccess(() -> Component.literal(String.format("§6[TimeStop] %s %s set to §a%s§6.",
+                tier.getDisplayName(), field,
+                field.equals("radius") ? String.format(java.util.Locale.ROOT, "%.1fm", value) : ((int) Math.round(value)) + "s")), true);
+        return 1;
+    }
+
+    private static int setWatchRewindDuration(CommandSourceStack source, int seconds) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.literal("§cOnly players holding a watch can set per-watch rewind duration."));
+            return 0;
+        }
+        ItemStack watch = AbstractWatchItem.findActivationWatch(player);
+        if (watch.isEmpty()) {
+            source.sendFailure(Component.literal("§cYou must hold or wear a Chronos Watch."));
+            return 0;
+        }
+        int maxSec = TimeStopConfig.rewindDurationSeconds();
+        int clamped = Math.max(1, Math.min(maxSec, seconds));
+        AbstractWatchItem.setRewindSeconds(watch, clamped);
+        player.inventoryMenu.broadcastChanges();
+        player.containerMenu.broadcastChanges();
+        source.sendSuccess(() -> Component.literal("§d[TimeStop] Watch rewind duration set to §a" + clamped + "s§d (server buffer max: " + maxSec + "s)."), false);
+        return 1;
+    }
+
+    private static int executeSelfRewind(CommandSourceStack source, int seconds, boolean withInventory) {
+        ServerPlayer player = source.getPlayer();
+        if (player == null) {
+            source.sendFailure(Component.literal("§cOnly players can run self rewind."));
+            return 0;
+        }
+        ItemStack watch = AbstractWatchItem.findActivationWatch(player);
+        int chosen = seconds > 0 ? seconds : (watch.isEmpty() ? TimeStopConfig.rewindDurationSeconds() : AbstractWatchItem.getRewindSeconds(watch));
+        chosen = Math.max(1, Math.min(TimeStopConfig.rewindDurationSeconds(), chosen));
+        if ("CONTINUOUS".equalsIgnoreCase(TimeStopConfig.COMMON.rewindMode.get())) {
+            int finalChosen = chosen;
+            if (com.timestop.core.rewind.SelfRewind.startContinuous(player, chosen, withInventory, () -> {})) {
+                source.sendSuccess(() -> Component.literal("§d[TimeStop] Self rewind started! §7(" + finalChosen + "s, continuous" + (withInventory ? ", with inventory)" : ", inventory kept)")), false);
+                return 1;
+            }
+            return 0;
+        }
+        var result = com.timestop.core.rewind.SelfRewind.execute(player, chosen, withInventory);
+        if (result.success()) {
+            int finalChosen = chosen;
+            source.sendSuccess(() -> Component.literal("§d[TimeStop] Self rewind complete! §7(" + finalChosen + "s" + (withInventory ? ", with inventory)" : ", inventory kept)")), false);
+            return 1;
+        }
+        source.sendFailure(result.toComponent());
+        return 0;
+    }
+
+    private static int setOwner(CommandSourceStack source, ServerPlayer target) {
+        com.timestop.core.TimeStopSavedData.get().setOwner(target.getUUID());
+        source.sendSuccess(() -> Component.literal("§6[TimeStop] Mod usage locked exclusively to §a" + target.getName().getString() + "§6."), true);
+        return 1;
+    }
+
+    private static int addOwner(CommandSourceStack source, ServerPlayer target) {
+        com.timestop.core.TimeStopSavedData.get().addAllowedUser(target.getUUID());
+        source.sendSuccess(() -> Component.literal("§6[TimeStop] Added §a" + target.getName().getString() + "§6 to authorized watch users."), true);
+        return 1;
+    }
+
+    private static int removeOwner(CommandSourceStack source, ServerPlayer target) {
+        com.timestop.core.TimeStopSavedData.get().removeAllowedUser(target.getUUID());
+        source.sendSuccess(() -> Component.literal("§6[TimeStop] Removed §e" + target.getName().getString() + "§6 from authorized watch users."), true);
+        return 1;
+    }
+
+    private static int clearOwners(CommandSourceStack source) {
+        com.timestop.core.TimeStopSavedData.get().clearAllowedUsers();
+        source.sendSuccess(() -> Component.literal("§6[TimeStop] Owner lock cleared. Anyone can now use chronos watches."), true);
+        return 1;
+    }
+
+    private static int showOwnerStatus(CommandSourceStack source) {
+        var allowed = com.timestop.core.TimeStopSavedData.get().getAllowedUsers();
+        if (allowed.isEmpty()) {
+            source.sendSuccess(() -> Component.literal("§6[TimeStop] Owner lock: §aOFF §7(all players can use watches)"), false);
+        } else {
+            StringBuilder names = new StringBuilder();
+            for (java.util.UUID id : allowed) {
+                if (names.length() > 0) names.append(", ");
+                ServerPlayer online = source.getServer().getPlayerList().getPlayer(id);
+                names.append(online != null ? online.getName().getString() : id.toString());
+            }
+            source.sendSuccess(() -> Component.literal("§6[TimeStop] Authorized watch users (" + allowed.size() + "): §a" + names), false);
+        }
+        return 1;
+    }
+
+    private static int setUnlockModes(CommandSourceStack source, boolean enabled) {
+        com.timestop.core.TimeStopSavedData.get().setUnlockAllModes(enabled);
+        com.timestop.network.ModMessages.sendToClients(com.timestop.network.SyncWatchConfigPacket.current());
+        source.sendSuccess(() -> Component.literal("§6[TimeStop] Unlock all modes on all watches: " + (enabled ? "§aON" : "§cOFF")), true);
+        return 1;
+    }
+
+    private static int showUnlockModes(CommandSourceStack source) {
+        boolean enabled = com.timestop.core.TimeStopSavedData.get().isUnlockAllModes();
+        source.sendSuccess(() -> Component.literal("§6[TimeStop] Unlock all modes on all watches: " + (enabled ? "§aON" : "§cOFF")), false);
         return 1;
     }
 }

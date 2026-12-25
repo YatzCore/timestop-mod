@@ -40,7 +40,7 @@ public class NeoForgeNetworkHelper implements INetworkHelper {
     private static final Map<ResourceLocation, Function<FriendlyByteBuf, IClientboundPacket>> CLIENT_DECODERS = new ConcurrentHashMap<>();
 
     public static void registerPayloadHandlers(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("timestop").versioned("1.8.5-catching-toggle");
+        PayloadRegistrar registrar = event.registrar("timestop").versioned("1.8.6-community-features");
 
         registerServer(SetPedestalRadiusPacket.ID, SetPedestalRadiusPacket::new);
         registerClient(SyncRewindAllowedPacket.ID, SyncRewindAllowedPacket::new);
@@ -65,6 +65,8 @@ public class NeoForgeNetworkHelper implements INetworkHelper {
         registerServer(SetWatchRadiusPacket.ID, SetWatchRadiusPacket::new);
         registerServer(ToggleMatrixRunePacket.ID, ToggleMatrixRunePacket::new);
         registerServer(SetRewindExemptPacket.ID, SetRewindExemptPacket::new);
+        registerServer(SetRewindSettingsPacket.ID, SetRewindSettingsPacket::new);
+        registerServer(UpdateWatchConfigPacket.ID, UpdateWatchConfigPacket::new);
         registerServer(KineticPalmActionPacket.ID, KineticPalmActionPacket::new);
         registerServer(FlipCoinPacket.ID, FlipCoinPacket::new);
         registerServer(ToggleProjectileFlowPacket.ID, ToggleProjectileFlowPacket::new);
@@ -84,6 +86,8 @@ public class NeoForgeNetworkHelper implements INetworkHelper {
         registerClient(KineticCaptureSyncPacket.ID, KineticCaptureSyncPacket::new);
         registerClient(DeadEyeGunFeedbackPacket.ID, DeadEyeGunFeedbackPacket::new);
         registerClient(SyncSpeedConfigPacket.ID, SyncSpeedConfigPacket::new);
+        registerClient(SyncWatchConfigPacket.ID, SyncWatchConfigPacket::new);
+        registerClient(RewindFeedbackPacket.ID, RewindFeedbackPacket::new);
         registerClient(PredictionSnapshotPacket.ID, PredictionSnapshotPacket::new);
         registerClient(ProjectileOwnerSyncPacket.ID, ProjectileOwnerSyncPacket::new);
         registerClient(RewindBlocksPacket.ID, RewindBlocksPacket::new);

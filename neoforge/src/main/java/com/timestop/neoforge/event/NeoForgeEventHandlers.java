@@ -89,6 +89,7 @@ public class NeoForgeEventHandlers {
                     TimeStopManager.getInitiatorUuid(), TimeStopManager.getCurrentMode(),
                     TimeStopManager.getExemptPlayers()), player);
             ModMessages.sendToPlayer(SyncSpeedConfigPacket.current(), player);
+        ModMessages.sendToPlayer(com.timestop.network.SyncWatchConfigPacket.current(), player);
             ModMessages.sendToPlayer(new com.timestop.network.SyncRewindAllowedPacket(TimeStopManager.isRewindAllowed()), player);
             ModMessages.sendToPlayer(new com.timestop.network.SyncRewindExemptAllowedPacket(TimeStopManager.isRewindExemptAllowed()), player);
             CoinManager.onPlayerLoggedIn(player);

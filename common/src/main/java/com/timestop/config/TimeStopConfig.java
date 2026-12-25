@@ -56,6 +56,8 @@ public class TimeStopConfig {
         public final ConfigValue<Boolean> casualAcceleration = new ConfigValue<>(false);
         /** Disables catching projectiles: right-click snatching, the Rune of Snatching and the Orbital rune's auto-catch. */
         public final ConfigValue<Boolean> disableProjectileCatching = new ConfigValue<>(false);
+        /** Controls whether rewind start/progress/complete messages are displayed to this client. */
+        public final ConfigValue<Boolean> enableRewindMessages = new ConfigValue<>(true);
         public final ConfigValue<String> superhotMobTarget = new ConfigValue<>("HOSTILE");
     }
 
@@ -106,6 +108,77 @@ public class TimeStopConfig {
     public static double clampSuperhotIdle(double val) { return Math.max(0.005, Math.min(0.80, val)); }
     public static double clampDecelerationDrag(double val) { return Math.max(0.001, Math.min(0.95, val)); }
     public static double clampRewindSpeed(double val) { return Math.max(0.1, Math.min(20.0, val)); }
+    public static int clampTierDuration(int val) { return Math.max(0, Math.min(3600, val)); }
+    public static double clampTierRadius(double val) { return Double.isFinite(val) ? Math.max(1.0, Math.min(512.0, val)) : 8.0; }
+    public static int clampTierCooldown(int val) { return Math.max(0, Math.min(3600, val)); }
+    public static int clampRewindHistory(int val) { return Math.max(1, Math.min(60, val)); }
+
+    public static int getTierDuration(com.timestop.item.WatchTier tier) {
+        return switch (tier) {
+            case COPPER -> COMMON.copperDuration.get();
+            case GILDED -> COMMON.gildedDuration.get();
+            case DIAMOND -> COMMON.diamondDuration.get();
+            case NETHERITE -> COMMON.netheriteDuration.get();
+            case CREATIVE -> COMMON.creativeDuration.get();
+        };
+    }
+    public static void setTierDuration(com.timestop.item.WatchTier tier, int seconds) {
+        int clamped = clampTierDuration(seconds);
+        switch (tier) {
+            case COPPER -> COMMON.copperDuration.set(clamped);
+            case GILDED -> COMMON.gildedDuration.set(clamped);
+            case DIAMOND -> COMMON.diamondDuration.set(clamped);
+            case NETHERITE -> COMMON.netheriteDuration.set(clamped);
+            case CREATIVE -> COMMON.creativeDuration.set(clamped);
+        }
+    }
+    public static double getTierRadius(com.timestop.item.WatchTier tier) {
+        return switch (tier) {
+            case COPPER -> COMMON.copperRadius.get();
+            case GILDED -> COMMON.gildedRadius.get();
+            case DIAMOND -> COMMON.diamondRadius.get();
+            case NETHERITE -> COMMON.netheriteRadius.get();
+            case CREATIVE -> COMMON.creativeRadius.get();
+        };
+    }
+    public static void setTierRadius(com.timestop.item.WatchTier tier, double radius) {
+        double clamped = clampTierRadius(radius);
+        switch (tier) {
+            case COPPER -> COMMON.copperRadius.set(clamped);
+            case GILDED -> COMMON.gildedRadius.set(clamped);
+            case DIAMOND -> COMMON.diamondRadius.set(clamped);
+            case NETHERITE -> COMMON.netheriteRadius.set(clamped);
+            case CREATIVE -> COMMON.creativeRadius.set(clamped);
+        }
+    }
+    public static int getTierCooldown(com.timestop.item.WatchTier tier) {
+        return switch (tier) {
+            case COPPER -> COMMON.copperCooldown.get();
+            case GILDED -> COMMON.gildedCooldown.get();
+            case DIAMOND -> COMMON.diamondCooldown.get();
+            case NETHERITE -> COMMON.netheriteCooldown.get();
+            case CREATIVE -> COMMON.creativeCooldown.get();
+        };
+    }
+    public static void setTierCooldown(com.timestop.item.WatchTier tier, int seconds) {
+        int clamped = clampTierCooldown(seconds);
+        switch (tier) {
+            case COPPER -> COMMON.copperCooldown.set(clamped);
+            case GILDED -> COMMON.gildedCooldown.set(clamped);
+            case DIAMOND -> COMMON.diamondCooldown.set(clamped);
+            case NETHERITE -> COMMON.netheriteCooldown.set(clamped);
+            case CREATIVE -> COMMON.creativeCooldown.set(clamped);
+        }
+    }
+    public static void resetTierDefaults(com.timestop.item.WatchTier tier) {
+        switch (tier) {
+            case COPPER -> { COMMON.copperDuration.set(COMMON.copperDuration.getDefault()); COMMON.copperRadius.set(COMMON.copperRadius.getDefault()); COMMON.copperCooldown.set(COMMON.copperCooldown.getDefault()); }
+            case GILDED -> { COMMON.gildedDuration.set(COMMON.gildedDuration.getDefault()); COMMON.gildedRadius.set(COMMON.gildedRadius.getDefault()); COMMON.gildedCooldown.set(COMMON.gildedCooldown.getDefault()); }
+            case DIAMOND -> { COMMON.diamondDuration.set(COMMON.diamondDuration.getDefault()); COMMON.diamondRadius.set(COMMON.diamondRadius.getDefault()); COMMON.diamondCooldown.set(COMMON.diamondCooldown.getDefault()); }
+            case NETHERITE -> { COMMON.netheriteDuration.set(COMMON.netheriteDuration.getDefault()); COMMON.netheriteRadius.set(COMMON.netheriteRadius.getDefault()); COMMON.netheriteCooldown.set(COMMON.netheriteCooldown.getDefault()); }
+            case CREATIVE -> { COMMON.creativeDuration.set(COMMON.creativeDuration.getDefault()); COMMON.creativeRadius.set(COMMON.creativeRadius.getDefault()); COMMON.creativeCooldown.set(COMMON.creativeCooldown.getDefault()); }
+        }
+    }
 
     public static void resetSpeedsToDefaults() {
         COMMON.fastForwardRate.set(COMMON.fastForwardRate.getDefault());
@@ -133,17 +206,26 @@ public class TimeStopConfig {
     /** Client: this player's own values of the server-synced settings while a remote server's values are applied. */
     private static double[] localSyncedSpeeds;
     private static boolean localWaterWalking;
+    private static int[] localTierDurations;
+    private static double[] localTierRadii;
+    private static int[] localTierCooldowns;
+    private static int localRewindHistory;
 
-    /** Client: a remote server is about to apply its speed settings. Keep ours for the config file and for later. */
+    /** Client: a remote server is about to apply its speed/watch settings. Keep ours for the config file and for later. */
     public static synchronized void beginRemoteSync() {
         if (localSyncedSpeeds != null) return;
         localSyncedSpeeds = new double[]{COMMON.fastForwardRate.get(), COMMON.predictionRate.get(), COMMON.slowMotionRate.get(),
                 COMMON.matrixRate.get(), COMMON.superhotIdleRate.get(), COMMON.decelerationDrag.get(), COMMON.rewindSpeed.get()};
         localWaterWalking = COMMON.enableWaterWalkingInStasis.get();
+        localTierDurations = new int[]{COMMON.copperDuration.get(), COMMON.gildedDuration.get(), COMMON.diamondDuration.get(), COMMON.netheriteDuration.get(), COMMON.creativeDuration.get()};
+        localTierRadii = new double[]{COMMON.copperRadius.get(), COMMON.gildedRadius.get(), COMMON.diamondRadius.get(), COMMON.netheriteRadius.get(), COMMON.creativeRadius.get()};
+        localTierCooldowns = new int[]{COMMON.copperCooldown.get(), COMMON.gildedCooldown.get(), COMMON.diamondCooldown.get(), COMMON.netheriteCooldown.get(), COMMON.creativeCooldown.get()};
+        localRewindHistory = COMMON.rewindHistorySeconds.get();
     }
 
     /** Client: the remote server is gone; this player's own settings apply again. */
     public static synchronized void endRemoteSync() {
+        com.timestop.item.WatchTier.clearClientOverrides();
         if (localSyncedSpeeds == null) return;
         COMMON.fastForwardRate.set(localSyncedSpeeds[0]);
         COMMON.predictionRate.set(localSyncedSpeeds[1]);
@@ -153,7 +235,14 @@ public class TimeStopConfig {
         COMMON.decelerationDrag.set(localSyncedSpeeds[5]);
         COMMON.rewindSpeed.set(localSyncedSpeeds[6]);
         COMMON.enableWaterWalkingInStasis.set(localWaterWalking);
+        COMMON.copperDuration.set(localTierDurations[0]); COMMON.gildedDuration.set(localTierDurations[1]); COMMON.diamondDuration.set(localTierDurations[2]); COMMON.netheriteDuration.set(localTierDurations[3]); COMMON.creativeDuration.set(localTierDurations[4]);
+        COMMON.copperRadius.set(localTierRadii[0]); COMMON.gildedRadius.set(localTierRadii[1]); COMMON.diamondRadius.set(localTierRadii[2]); COMMON.netheriteRadius.set(localTierRadii[3]); COMMON.creativeRadius.set(localTierRadii[4]);
+        COMMON.copperCooldown.set(localTierCooldowns[0]); COMMON.gildedCooldown.set(localTierCooldowns[1]); COMMON.diamondCooldown.set(localTierCooldowns[2]); COMMON.netheriteCooldown.set(localTierCooldowns[3]); COMMON.creativeCooldown.set(localTierCooldowns[4]);
+        COMMON.rewindHistorySeconds.set(localRewindHistory);
         localSyncedSpeeds = null;
+        localTierDurations = null;
+        localTierRadii = null;
+        localTierCooldowns = null;
     }
 
     /** The value to write to the config file: never a remote server's synced value. */
@@ -161,6 +250,10 @@ public class TimeStopConfig {
         double[] local = localSyncedSpeeds;
         return local != null ? local[index] : current;
     }
+    private static int ownTierDuration(int index, int current) { int[] local = localTierDurations; return local != null ? local[index] : current; }
+    private static double ownTierRadius(int index, double current) { double[] local = localTierRadii; return local != null ? local[index] : current; }
+    private static int ownTierCooldown(int index, int current) { int[] local = localTierCooldowns; return local != null ? local[index] : current; }
+    private static int ownRewindHistory(int current) { return localSyncedSpeeds != null ? localRewindHistory : current; }
 
     public static void load() {
         if (configFile == null || !configFile.exists()) {
@@ -181,6 +274,7 @@ public class TimeStopConfig {
                     if (v.has("enableTimerHud")) CLIENT.enableTimerHud.set(v.get("enableTimerHud").getAsBoolean());
                     if (v.has("casualAcceleration")) CLIENT.casualAcceleration.set(v.get("casualAcceleration").getAsBoolean());
                     if (v.has("disableProjectileCatching")) CLIENT.disableProjectileCatching.set(v.get("disableProjectileCatching").getAsBoolean());
+                    if (v.has("enableRewindMessages")) CLIENT.enableRewindMessages.set(v.get("enableRewindMessages").getAsBoolean());
                     if (v.has("superhotMobTarget")) CLIENT.superhotMobTarget.set(v.get("superhotMobTarget").getAsString());
                 }
                 if (json.has("audio")) {
@@ -263,6 +357,7 @@ public class TimeStopConfig {
             visuals.addProperty("enableTimerHud", CLIENT.enableTimerHud.get());
             visuals.addProperty("casualAcceleration", CLIENT.casualAcceleration.get());
             visuals.addProperty("disableProjectileCatching", CLIENT.disableProjectileCatching.get());
+            visuals.addProperty("enableRewindMessages", CLIENT.enableRewindMessages.get());
             visuals.addProperty("superhotMobTarget", CLIENT.superhotMobTarget.get());
             root.add("visuals", visuals);
 
@@ -287,7 +382,7 @@ public class TimeStopConfig {
             root.add("speed_multipliers", speeds);
 
             JsonObject rewind = new JsonObject();
-            rewind.addProperty("rewindHistorySeconds", COMMON.rewindHistorySeconds.get());
+            rewind.addProperty("rewindHistorySeconds", ownRewindHistory(COMMON.rewindHistorySeconds.get()));
             rewind.addProperty("rewindBurstSeconds", COMMON.rewindBurstSeconds.get());
             rewind.addProperty("rewindMemoryCapMB", COMMON.rewindMemoryCapMB.get());
             rewind.addProperty("rollbackPlayerInventory", COMMON.rollbackPlayerInventory.get());
@@ -296,27 +391,27 @@ public class TimeStopConfig {
             root.add("rewind", rewind);
 
             JsonObject radii = new JsonObject();
-            radii.addProperty("copperRadius", COMMON.copperRadius.get());
-            radii.addProperty("gildedRadius", COMMON.gildedRadius.get());
-            radii.addProperty("diamondRadius", COMMON.diamondRadius.get());
-            radii.addProperty("netheriteRadius", COMMON.netheriteRadius.get());
-            radii.addProperty("creativeRadius", COMMON.creativeRadius.get());
+            radii.addProperty("copperRadius", ownTierRadius(0, COMMON.copperRadius.get()));
+            radii.addProperty("gildedRadius", ownTierRadius(1, COMMON.gildedRadius.get()));
+            radii.addProperty("diamondRadius", ownTierRadius(2, COMMON.diamondRadius.get()));
+            radii.addProperty("netheriteRadius", ownTierRadius(3, COMMON.netheriteRadius.get()));
+            radii.addProperty("creativeRadius", ownTierRadius(4, COMMON.creativeRadius.get()));
             root.add("watch_radii", radii);
 
             JsonObject durations = new JsonObject();
-            durations.addProperty("copperDuration", COMMON.copperDuration.get());
-            durations.addProperty("gildedDuration", COMMON.gildedDuration.get());
-            durations.addProperty("diamondDuration", COMMON.diamondDuration.get());
-            durations.addProperty("netheriteDuration", COMMON.netheriteDuration.get());
-            durations.addProperty("creativeDuration", COMMON.creativeDuration.get());
+            durations.addProperty("copperDuration", ownTierDuration(0, COMMON.copperDuration.get()));
+            durations.addProperty("gildedDuration", ownTierDuration(1, COMMON.gildedDuration.get()));
+            durations.addProperty("diamondDuration", ownTierDuration(2, COMMON.diamondDuration.get()));
+            durations.addProperty("netheriteDuration", ownTierDuration(3, COMMON.netheriteDuration.get()));
+            durations.addProperty("creativeDuration", ownTierDuration(4, COMMON.creativeDuration.get()));
             root.add("watch_durations_seconds", durations);
 
             JsonObject cooldowns = new JsonObject();
-            cooldowns.addProperty("copperCooldown", COMMON.copperCooldown.get());
-            cooldowns.addProperty("gildedCooldown", COMMON.gildedCooldown.get());
-            cooldowns.addProperty("diamondCooldown", COMMON.diamondCooldown.get());
-            cooldowns.addProperty("netheriteCooldown", COMMON.netheriteCooldown.get());
-            cooldowns.addProperty("creativeCooldown", COMMON.creativeCooldown.get());
+            cooldowns.addProperty("copperCooldown", ownTierCooldown(0, COMMON.copperCooldown.get()));
+            cooldowns.addProperty("gildedCooldown", ownTierCooldown(1, COMMON.gildedCooldown.get()));
+            cooldowns.addProperty("diamondCooldown", ownTierCooldown(2, COMMON.diamondCooldown.get()));
+            cooldowns.addProperty("netheriteCooldown", ownTierCooldown(3, COMMON.netheriteCooldown.get()));
+            cooldowns.addProperty("creativeCooldown", ownTierCooldown(4, COMMON.creativeCooldown.get()));
             root.add("watch_cooldowns_seconds", cooldowns);
 
             try (FileWriter writer = new FileWriter(configFile)) {

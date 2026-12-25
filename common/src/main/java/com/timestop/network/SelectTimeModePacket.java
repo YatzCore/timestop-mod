@@ -42,6 +42,10 @@ public class SelectTimeModePacket implements IServerboundPacket {
     @Override
     public void handle(ServerPlayer player) {
         if (player != null) {
+            if (!com.timestop.core.TimeStopSavedData.get().canPlayerUse(player.getUUID())) {
+                player.displayClientMessage(net.minecraft.network.chat.Component.literal("Only the authorized player(s) can use chronos watches.").withStyle(net.minecraft.ChatFormatting.RED), true);
+                return;
+            }
             ItemStack stack = this.target.resolve(player);
             if (stack.getItem() instanceof com.timestop.item.AbstractWatchItem watch) {
                 if (watch.getTier().isModeUnlocked(this.selectedMode)) {
